@@ -405,8 +405,11 @@ func TestApplicationBoundaries(t *testing.T) {
 	}
 	call("second", "POST", "/v1/jobs", strings.Replace(body, "one", "two", 1), 429)
 	call("second", "POST", "/v1/jobs", body, 200)
-	if _, err := f.p.Exec(t.Context(), "UPDATE jobs SET created_at=created_at-interval '2 minutes' WHERE id=$1", second); err != nil {
+	if _, err := f.p.Exec(t.Context(), "UPDATE jobs SET created_at=created_at-interval '10 years' WHERE id=$1", second); err != nil {
 		t.Fatal(err)
+	}
+	if replay := call("second", "POST", "/v1/jobs", body, 200); replay["id"] != second {
+		t.Fatal("retained idempotency key returned a different job")
 	}
 	call("second", "POST", "/v1/jobs", strings.Replace(body, "one", "later", 1), 201)
 }

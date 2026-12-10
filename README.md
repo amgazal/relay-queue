@@ -91,3 +91,5 @@ Each application credential manages its own jobs and schedules. See [Application
 License selection is pending.
 
 Resolve is the first application integration. Its ticket-creation transaction records an outbox event, its publisher submits to Relay, and its signed receiver commits a requester-visible notification. Resolve owns all ticket data. The local pilot and operator procedures live in Resolve's RELAY.md. See [Phase 10 measurements](docs/PHASE10.md) for the controlled crash comparisons and mixed-application workload.
+
+The private [server-side TypeScript SDK](packages/relay-sdk/README.md) implements the versioned job API. Resolve consumes its local tarball. [Phase 11 operations and evidence](docs/PHASE11.md) covers restricted database roles, retention, monitoring and measured behavior under sustained shared load.

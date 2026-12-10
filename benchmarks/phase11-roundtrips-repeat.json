@@ -1,0 +1,180 @@
+[
+  {
+    "commit": "f9330b949d47e9f7bba88e33e0ad3e82c3a2b1b8",
+    "trials": [
+      {
+        "admissions_s": 3573.9,
+        "enqueue_p99_ms": 13.221,
+        "statements": [
+          {
+            "statement": "INSERT INTO jobs AS j(kind,payload,priority,requested_at,available_at,max_attempts,idempotency_key,delay_seconds)\n VALUES($1,$2,$3,$4,coalesce($4,now()+$7::inte",
+            "calls": 2200,
+            "execution_ms": 412.33,
+            "shared_blks_hit": 33351,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "begin isolation level read committed",
+            "calls": 2201,
+            "execution_ms": 15.51,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "SELECT j.id::text,j.kind,j.state,j.payload,j.priority,j.attempt_count,j.max_attempts,j.available_at,kind=$1 AND payload=$2 AND priority=$3 AND requested_at IS N",
+            "calls": 200,
+            "execution_ms": 3.49,
+            "shared_blks_hit": 589,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "commit",
+            "calls": 2201,
+            "execution_ms": 0.74,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0
+          }
+        ]
+      },
+      {
+        "admissions_s": 3666.9,
+        "enqueue_p99_ms": 9.237,
+        "statements": [
+          {
+            "statement": "INSERT INTO jobs AS j(kind,payload,priority,requested_at,available_at,max_attempts,idempotency_key,delay_seconds)\n VALUES($1,$2,$3,$4,coalesce($4,now()+$7::inte",
+            "calls": 2200,
+            "execution_ms": 449.36,
+            "shared_blks_hit": 34788,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "begin isolation level read committed",
+            "calls": 2202,
+            "execution_ms": 11.91,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "SELECT j.id::text,j.kind,j.state,j.payload,j.priority,j.attempt_count,j.max_attempts,j.available_at,kind=$1 AND payload=$2 AND priority=$3 AND requested_at IS N",
+            "calls": 200,
+            "execution_ms": 5.29,
+            "shared_blks_hit": 601,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "commit",
+            "calls": 2202,
+            "execution_ms": 0.67,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0
+          }
+        ]
+      }
+    ],
+    "replay_plan_before_analyze": "Index Scan using jobs_idempotency_key_key on jobs  (cost=0.28..8.29 rows=1 width=112) (actual time=0.025..0.026 rows=1 loops=1)\n  Index Cond: (idempotency_key = $1)\n  Buffers: shared hit=3\nPlanning:\n  Buffers: shared hit=245\nPlanning Time: 0.340 ms\nExecution Time: 0.037 ms",
+    "replay_plan_after_analyze": "Index Scan using jobs_idempotency_key_key on jobs  (cost=0.28..8.30 rows=1 width=38) (actual time=0.021..0.022 rows=1 loops=1)\n  Index Cond: (idempotency_key = $1)\n  Buffers: shared hit=3\nPlanning:\n  Buffers: shared hit=209\nPlanning Time: 0.295 ms\nExecution Time: 0.035 ms"
+  },
+  {
+    "commit": "2cad8ab7cb3424a695622e0312dfab47b71272ba",
+    "trials": [
+      {
+        "admissions_s": 2777.0,
+        "enqueue_p99_ms": 14.798,
+        "statements": [
+          {
+            "statement": "INSERT INTO jobs AS j(kind,payload,priority,requested_at,available_at,max_attempts,idempotency_key,delay_seconds,application_id,queue_name)\n VALUES($1,$2,$3,$4,",
+            "calls": 2200,
+            "execution_ms": 547.82,
+            "shared_blks_hit": 51726,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "SELECT j.id::text,j.kind,j.state,j.payload,j.priority,j.attempt_count,j.max_attempts,j.available_at,j.application_id::text,j.queue_name,kind=$1 AND payload=$2 A",
+            "calls": 200,
+            "execution_ms": 67.64,
+            "shared_blks_hit": 211671,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "SELECT id::text FROM applications WHERE id=$1 AND status='active'",
+            "calls": 2200,
+            "execution_ms": 20.28,
+            "shared_blks_hit": 4400,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "SELECT submissions_per_minute FROM applications WHERE id=$1 AND submissions_per_minute>0 FOR NO KEY UPDATE",
+            "calls": 2000,
+            "execution_ms": 16.0,
+            "shared_blks_hit": 4000,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "begin isolation level read committed",
+            "calls": 2201,
+            "execution_ms": 8.84,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "commit",
+            "calls": 2201,
+            "execution_ms": 0.75,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0
+          }
+        ]
+      },
+      {
+        "admissions_s": 3047.1,
+        "enqueue_p99_ms": 10.614,
+        "statements": [
+          {
+            "statement": "INSERT INTO jobs AS j(kind,payload,priority,requested_at,available_at,max_attempts,idempotency_key,delay_seconds,application_id,queue_name)\n VALUES($1,$2,$3,$4,",
+            "calls": 2200,
+            "execution_ms": 540.53,
+            "shared_blks_hit": 52889,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "SELECT j.id::text,j.kind,j.state,j.payload,j.priority,j.attempt_count,j.max_attempts,j.available_at,j.application_id::text,j.queue_name,kind=$1 AND payload=$2 A",
+            "calls": 200,
+            "execution_ms": 164.21,
+            "shared_blks_hit": 568414,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "SELECT id::text FROM applications WHERE id=$1 AND status='active'",
+            "calls": 2200,
+            "execution_ms": 26.52,
+            "shared_blks_hit": 4400,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "SELECT submissions_per_minute FROM applications WHERE id=$1 AND submissions_per_minute>0 FOR NO KEY UPDATE",
+            "calls": 2000,
+            "execution_ms": 15.13,
+            "shared_blks_hit": 4000,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "begin isolation level read committed",
+            "calls": 2202,
+            "execution_ms": 12.39,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0
+          },
+          {
+            "statement": "commit",
+            "calls": 2202,
+            "execution_ms": 0.89,
+            "shared_blks_hit": 0,
+            "shared_blks_read": 0
+          }
+        ]
+      }
+    ],
+    "replay_plan_before_analyze": "Index Scan using jobs_application_id_idempotency_key_key on jobs  (cost=0.28..8.30 rows=1 width=112) (actual time=0.024..0.025 rows=1 loops=1)\n  Index Cond: ((application_id = $2) AND (idempotency_key = $1))\n  Buffers: shared hit=3\nPlanning:\n  Buffers: shared hit=304\nPlanning Time: 0.376 ms\nExecution Time: 0.036 ms",
+    "replay_plan_after_analyze": "Index Scan using jobs_application_id_idempotency_key_key on jobs  (cost=0.28..8.30 rows=1 width=38) (actual time=0.025..0.026 rows=1 loops=1)\n  Index Cond: ((application_id = $2) AND (idempotency_key = $1))\n  Buffers: shared hit=3\nPlanning:\n  Buffers: shared hit=259\nPlanning Time: 0.363 ms\nExecution Time: 0.037 ms"
+  }
+]

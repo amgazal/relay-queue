@@ -61,8 +61,19 @@ func New(pool *pgxpool.Pool) *Metrics {
 	r.MustRegister(m.WebhookResults, m.Active, m.Requests, m.RequestTime, m.Retries)
 	if pool != nil {
 		r.MustRegister(&snapshot{pool})
+		m.ObservePool(pool)
 	}
 	return m
+}
+
+// ObservePool exposes process-local connection use and blocked acquisitions.
+func (m *Metrics) ObservePool(pool *pgxpool.Pool) {
+	m.Registry.MustRegister(
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "relay_db_pool_acquired", Help: "Connections currently acquired."}, func() float64 { return float64(pool.Stat().AcquiredConns()) }),
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "relay_db_pool_limit", Help: "Maximum pool connections."}, func() float64 { return float64(pool.Stat().MaxConns()) }),
+		prometheus.NewCounterFunc(prometheus.CounterOpts{Name: "relay_db_pool_waits_total", Help: "Successful acquisitions that waited for a connection."}, func() float64 { return float64(pool.Stat().EmptyAcquireCount()) }),
+		prometheus.NewCounterFunc(prometheus.CounterOpts{Name: "relay_db_pool_wait_seconds_total", Help: "Time spent waiting on an empty pool."}, func() float64 { return pool.Stat().EmptyAcquireWaitTime().Seconds() }),
+	)
 }
 
 type snapshot struct{ pool *pgxpool.Pool }

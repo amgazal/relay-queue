@@ -1,0 +1,20 @@
+groups:
+  - name: relay-pilot
+    rules:
+      - alert: ResolveOutboxGrowing
+        expr: delta(resolve_relay_publisher_pending[15m]) > 100
+        for: 10m
+      - alert: ResolveOutboxOld
+        expr: resolve_relay_publisher_oldest_seconds > 900
+        for: 5m
+      - alert: ResolvePublishFailures
+        expr: increase(resolve_relay_publisher_submission_failures_total[10m]) > 5
+      - alert: RelayDeadAccumulating
+        expr: delta(relay_queue_depth{state="dead"}[15m]) > 0
+      - alert: ResolveReceiverErrors
+        expr: (increase(resolve_relay_receiver_failures_total[5m]) > 0) or (increase(resolve_relay_receiver_signature_rejections_total[5m]) > 0)
+      - alert: RelayLeaseRecovery
+        expr: increase(relay_expired_attempts_recovered_total[10m]) > 10
+      - alert: ResolvePublisherClaimExpired
+        expr: resolve_relay_publisher_expired > 0
+        for: 2m

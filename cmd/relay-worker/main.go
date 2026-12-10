@@ -87,6 +87,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 	defer pool.Close()
 	m := metrics.New(nil)
+	m.ObservePool(pool)
 	sender, err := webhook.NewSender(os.Getenv("RELAY_WEBHOOK_DESTINATIONS"), m)
 	if err != nil {
 		return err

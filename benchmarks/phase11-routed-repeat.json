@@ -1,0 +1,633 @@
+{
+  "arch": "aarch64",
+  "docker_cpus": 8,
+  "docker_memory": 8319770624,
+  "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "settings": {
+    "fsync": "on",
+    "max_connections": "100",
+    "shared_buffers": "16384",
+    "synchronous_commit": "on",
+    "work_mem": "4096"
+  },
+  "workers": 2,
+  "slots_per_worker": 4,
+  "scenarios": [
+    {
+      "scenario": "routed",
+      "rates": [
+        50,
+        5
+      ],
+      "queues": [
+        "fast",
+        "slow"
+      ],
+      "budgets": [
+        600,
+        10000
+      ],
+      "seconds": 75,
+      "samples": [
+        {
+          "db_epoch": 1796928701.561652,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 1
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 1
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.012734958,
+          "relay_db_pool_waits_total": 1.0,
+          "active_handlers": 0.0,
+          "elapsed_seconds": -0.81
+        },
+        {
+          "db_epoch": 1796928704.769195,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0.909945,
+              "running": 3,
+              "done": 109
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0.311721,
+              "running": 0,
+              "done": 12
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.020743708,
+          "relay_db_pool_waits_total": 2.0,
+          "active_handlers": 5.0,
+          "elapsed_seconds": 2.41
+        },
+        {
+          "db_epoch": 1796928707.988232,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0.93018,
+              "running": 3,
+              "done": 270
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 29
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 4.0,
+          "elapsed_seconds": 5.61
+        },
+        {
+          "db_epoch": 1796928711.180225,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0.923546,
+              "running": 2,
+              "done": 430
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0.720114,
+              "running": 0,
+              "done": 44
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 3.0,
+          "elapsed_seconds": 8.8
+        },
+        {
+          "db_epoch": 1796928714.371801,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0.914695,
+              "running": 2,
+              "done": 590
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 61
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 2.0,
+          "elapsed_seconds": 12.0
+        },
+        {
+          "db_epoch": 1796928717.585461,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 600
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 77
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 1.0,
+          "elapsed_seconds": 15.23
+        },
+        {
+          "db_epoch": 1796928720.799451,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0.34127,
+              "running": 0,
+              "done": 93
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 1.0,
+          "elapsed_seconds": 18.42
+        },
+        {
+          "db_epoch": 1796928723.986963,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 110
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 1.0,
+          "elapsed_seconds": 21.61
+        },
+        {
+          "db_epoch": 1796928727.181414,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0.723261,
+              "running": 0,
+              "done": 125
+            }
+          },
+          "relay_db_pool_acquired": 3.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 0.0,
+          "elapsed_seconds": 24.81
+        },
+        {
+          "db_epoch": 1796928730.366387,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 142
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 0.0,
+          "elapsed_seconds": 27.99
+        },
+        {
+          "db_epoch": 1796928733.557692,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 158
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 0.0,
+          "elapsed_seconds": 31.18
+        },
+        {
+          "db_epoch": 1796928736.786699,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0.328704,
+              "running": 0,
+              "done": 173
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 1.0,
+          "elapsed_seconds": 34.41
+        },
+        {
+          "db_epoch": 1796928739.975819,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 190
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 0.0,
+          "elapsed_seconds": 37.6
+        },
+        {
+          "db_epoch": 1796928743.182499,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0.724454,
+              "running": 0,
+              "done": 205
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 1.0,
+          "elapsed_seconds": 40.82
+        },
+        {
+          "db_epoch": 1796928746.37757,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 222
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 0.0,
+          "elapsed_seconds": 44.0
+        },
+        {
+          "db_epoch": 1796928749.571683,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 238
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 0.0,
+          "elapsed_seconds": 47.2
+        },
+        {
+          "db_epoch": 1796928752.76779,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0.30802,
+              "running": 0,
+              "done": 253
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 0.0,
+          "elapsed_seconds": 50.39
+        },
+        {
+          "db_epoch": 1796928755.961242,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 270
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 0.0,
+          "elapsed_seconds": 53.6
+        },
+        {
+          "db_epoch": 1796928759.173426,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0.718427,
+              "running": 0,
+              "done": 285
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 0.0,
+          "elapsed_seconds": 56.8
+        },
+        {
+          "db_epoch": 1796928762.36566,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 601
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 302
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 0.0,
+          "elapsed_seconds": 59.99
+        },
+        {
+          "db_epoch": 1796928765.556208,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0.900597,
+              "running": 2,
+              "done": 748
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 318
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 3.0,
+          "elapsed_seconds": 63.18
+        },
+        {
+          "db_epoch": 1796928768.737965,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0.883505,
+              "running": 2,
+              "done": 906
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0.279455,
+              "running": 0,
+              "done": 333
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 2.0,
+          "elapsed_seconds": 66.36
+        },
+        {
+          "db_epoch": 1796928771.930306,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0.87445,
+              "running": 2,
+              "done": 1065
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 350
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 3.0,
+          "elapsed_seconds": 69.55
+        },
+        {
+          "db_epoch": 1796928775.115559,
+          "locks": 0,
+          "tenants": {
+            "routed0": {
+              "oldest_outstanding_s": 0.856302,
+              "running": 0,
+              "done": 1198
+            },
+            "routed1": {
+              "oldest_outstanding_s": 0.659207,
+              "running": 0,
+              "done": 365
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02496625,
+          "relay_db_pool_waits_total": 3.0,
+          "active_handlers": 0.0,
+          "elapsed_seconds": 72.74
+        }
+      ],
+      "results": [
+        {
+          "status": {
+            "201": 1198,
+            "429": 2552
+          },
+          "admissions_s": 15.97,
+          "enqueue_ms": [
+            2.79,
+            4.356,
+            8.787
+          ],
+          "completion_s": 16.40145145452398,
+          "longest_completion_gap_s": 47.218816,
+          "first_attempt_ms": [
+            52.108000000000004,
+            53.54545,
+            55.7384
+          ],
+          "eligible_wait_ms": [
+            5.243499999999999,
+            18.1323,
+            19.456889999999998
+          ],
+          "wait_ms": [
+            6.431,
+            1003.08215,
+            1016.26507
+          ],
+          "e2e_ms": [
+            58.8665,
+            1055.47135,
+            1068.70813
+          ]
+        },
+        {
+          "status": {
+            "201": 375
+          },
+          "admissions_s": 5.0,
+          "enqueue_ms": [
+            3.085,
+            4.802,
+            8.076
+          ],
+          "completion_s": 4.996363180549966,
+          "longest_completion_gap_s": 0.417555,
+          "first_attempt_ms": [
+            52.284,
+            53.5328,
+            55.2222
+          ],
+          "eligible_wait_ms": [
+            3.992,
+            16.6106,
+            19.47366
+          ],
+          "wait_ms": [
+            4.924,
+            1002.3876,
+            1012.35062
+          ],
+          "e2e_ms": [
+            57.412,
+            1055.5584999999999,
+            1064.74514
+          ]
+        }
+      ],
+      "expired_attempts": 0
+    }
+  ]
+}
