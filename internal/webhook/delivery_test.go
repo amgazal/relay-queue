@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/amgazal/relay-queue/internal/application"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -105,5 +106,24 @@ func TestBoundedRead(t *testing.T) {
 	})
 	if err := s.Deliver(t.Context(), []byte(job)); err != nil || reader.Len() != responseLimit {
 		t.Fatal(err, reader.Len())
+	}
+}
+
+func TestApplicationDestination(t *testing.T) {
+	const owner = "550e8400-e29b-41d4-a716-446655440000"
+	cfg, _ := json.Marshal(map[string]destination{owner + "/local-demo": {"https://127.0.0.1/events", secret}})
+	s, err := NewSender(string(cfg), metrics.New(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Deliver(t.Context(), []byte(job)); !errors.Is(err, worker.ErrPermanent) {
+		t.Fatal(err)
+	}
+	if err := s.Deliver(application.WithID(t.Context(), owner), []byte(job)); err == nil || err.Error() != "webhook transport failure" {
+		t.Fatal(err)
+	}
+	if _, err := dialPublic(t.Context(), "tcp", "169.254.169.254:443"); err == nil || err.Error() != "destination address restricted" {
+		t.Fatal(err)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -93,7 +94,16 @@ func run(ctx context.Context, log *slog.Logger) error {
 	defer sender.Close()
 	handlers := demos()
 	handlers[webhook.Kind] = sender.Deliver
-	w, err := worker.New(queue.WithMetrics(pool, m), cfg, handlers, log)
+	q := queue.WithMetrics(pool, m)
+	if routes := os.Getenv("RELAY_QUEUES"); routes != "" {
+		q.Routes = strings.Split(routes, ",")
+		for _, route := range q.Routes {
+			if !queue.ValidRoute(route) {
+				return errors.New("invalid RELAY_QUEUES")
+			}
+		}
+	}
+	w, err := worker.New(q, cfg, handlers, log)
 	if err != nil {
 		return err
 	}

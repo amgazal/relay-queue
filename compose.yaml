@@ -65,6 +65,7 @@ services:
     environment:
       <<: *client
       RELAY_DATABASE_URL: postgres://db
+      RELAY_QUEUES: ${RELAY_QUEUES:-default}
       RELAY_CONCURRENCY: ${RELAY_CONCURRENCY:-4}
       RELAY_LEASE: ${RELAY_LEASE:-30s}
       RELAY_POLL_INTERVAL: ${RELAY_POLL_INTERVAL:-250ms}

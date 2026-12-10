@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/amgazal/relay-queue/internal/application"
 	"github.com/amgazal/relay-queue/internal/metrics"
 	"log/slog"
 	"math/bits"
@@ -30,6 +31,7 @@ func WithMetrics(p *pgxpool.Pool, limit int, m *metrics.Metrics) *Scheduler {
 }
 
 type Input struct {
+	Queue   string          `json:"queue"`
 	Name    string          `json:"name"`
 	Cron    string          `json:"cron"`
 	Kind    string          `json:"type"`
@@ -63,11 +65,11 @@ func next(expr string, after time.Time) (time.Time, error) {
 	return at, nil
 }
 
-const fields = "name,cron,kind,payload,id::text,enabled,next_run,created_at,updated_at"
+const fields = "queue_name,name,cron,kind,payload,id::text,enabled,next_run,created_at,updated_at"
 
 func scan(row pgx.Row) (Schedule, error) {
 	var s Schedule
-	err := row.Scan(&s.Name, &s.Cron, &s.Kind, &s.Payload, &s.ID, &s.Enabled, &s.Next, &s.Created, &s.Updated)
+	err := row.Scan(&s.Queue, &s.Name, &s.Cron, &s.Kind, &s.Payload, &s.ID, &s.Enabled, &s.Next, &s.Created, &s.Updated)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrMissing
 	}
@@ -76,6 +78,9 @@ func scan(row pgx.Row) (Schedule, error) {
 func (s *Scheduler) Create(ctx context.Context, in Input) (Schedule, error) {
 	if strings.TrimSpace(in.Name) == "" || len(in.Name) > 128 || strings.TrimSpace(in.Kind) == "" || len(in.Kind) > 128 || !json.Valid(in.Payload) {
 		return Schedule{}, ErrInvalid
+	}
+	if in.Queue == "" {
+		in.Queue = "default"
 	}
 	var result Schedule
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -87,16 +92,16 @@ func (s *Scheduler) Create(ctx context.Context, in Input) (Schedule, error) {
 		if err != nil {
 			return err
 		}
-		result, err = scan(tx.QueryRow(ctx, "INSERT INTO schedules(name,cron,kind,payload,next_run) VALUES($1,$2,$3,$4,$5) RETURNING "+fields, in.Name, in.Cron, in.Kind, in.Payload, at))
+		result, err = scan(tx.QueryRow(ctx, "INSERT INTO schedules(name,cron,kind,payload,next_run,application_id,queue_name) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING "+fields, in.Name, in.Cron, in.Kind, in.Payload, at, application.ID(ctx), in.Queue))
 		return err
 	})
 	return result, err
 }
 func (s *Scheduler) Get(ctx context.Context, id string) (Schedule, error) {
-	return scan(s.pool.QueryRow(ctx, "SELECT "+fields+" FROM schedules WHERE id=$1", id))
+	return scan(s.pool.QueryRow(ctx, "SELECT "+fields+" FROM schedules WHERE id=$1 AND application_id=$2", id, application.ID(ctx)))
 }
 func (s *Scheduler) Disable(ctx context.Context, id string) (Schedule, error) {
-	return scan(s.pool.QueryRow(ctx, "UPDATE schedules SET enabled=false,updated_at=CASE WHEN enabled THEN clock_timestamp() ELSE updated_at END WHERE id=$1 RETURNING "+fields, id))
+	return scan(s.pool.QueryRow(ctx, "UPDATE schedules SET enabled=false,updated_at=CASE WHEN enabled THEN clock_timestamp() ELSE updated_at END WHERE id=$1 AND application_id=$2 RETURNING "+fields, id, application.ID(ctx)))
 }
 func (s *Scheduler) List(ctx context.Context, c *queue.Cursor, limit int) ([]Schedule, error) {
 	var at *time.Time
@@ -105,7 +110,7 @@ func (s *Scheduler) List(ctx context.Context, c *queue.Cursor, limit int) ([]Sch
 		at = &c.Created
 		id = &c.ID
 	}
-	rows, err := s.pool.Query(ctx, "SELECT "+fields+" FROM schedules WHERE ($1::timestamptz IS NULL OR (created_at,id)<($1,$2::uuid)) ORDER BY created_at DESC,id DESC LIMIT $3", at, id, limit)
+	rows, err := s.pool.Query(ctx, "SELECT "+fields+" FROM schedules WHERE application_id=$4 AND ($1::timestamptz IS NULL OR (created_at,id)<($1,$2::uuid)) ORDER BY created_at DESC,id DESC LIMIT $3", at, id, limit, application.ID(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -119,11 +124,11 @@ func (s *Scheduler) Dispatch(ctx context.Context) (bool, error) {
 	var expression string
 	var occurrence, cutoff time.Time
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		var id, expr, kind string
+		var id, expr, kind, owner, route string
 		var payload json.RawMessage
 		var due, now time.Time
-		err := tx.QueryRow(ctx, `SELECT id::text,cron,kind,payload,next_run,statement_timestamp() FROM schedules
- WHERE enabled AND next_run<=statement_timestamp() ORDER BY next_run,id LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&id, &expr, &kind, &payload, &due, &now)
+		err := tx.QueryRow(ctx, `SELECT id::text,cron,kind,payload,next_run,statement_timestamp(),application_id::text,queue_name FROM schedules
+ WHERE enabled AND next_run<=statement_timestamp() ORDER BY next_run,id LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&id, &expr, &kind, &payload, &due, &now, &owner, &route)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -141,7 +146,7 @@ func (s *Scheduler) Dispatch(ctx context.Context) (bool, error) {
 		expression, occurrence, cutoff = expr, due, now
 		if !exists {
 			created = true
-			j, _, err := queue.SubmitTx(ctx, tx, queue.Submission{Kind: kind, Payload: payload, ScheduledAt: &due}, 0, s.limit)
+			j, _, err := queue.SubmitTx(application.WithID(ctx, owner), tx, queue.Submission{Queue: route, Kind: kind, Payload: payload, ScheduledAt: &due}, 0, s.limit)
 			if err != nil {
 				return err
 			}

@@ -3,6 +3,7 @@ package queue
 import (
 	"context"
 	"errors"
+	"github.com/amgazal/relay-queue/internal/application"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -35,6 +36,7 @@ func checkCapacity(ctx context.Context, tx pgx.Tx, limit int) error {
 }
 
 type Detail struct {
+	Queue     string     `json:"queue"`
 	ID        string     `json:"id"`
 	Kind      string     `json:"type"`
 	Status    string     `json:"status"`
@@ -47,19 +49,19 @@ type Detail struct {
 	LastError *string    `json:"last_error,omitempty"`
 }
 
-const detailFields = `j.id::text,j.kind,j.state,j.priority,j.attempt_count,j.max_attempts,j.created_at,j.available_at,j.completed_at,
+const detailFields = `j.queue_name,j.id::text,j.kind,j.state,j.priority,j.attempt_count,j.max_attempts,j.created_at,j.available_at,j.completed_at,
  (SELECT error_message FROM job_attempts WHERE job_id=j.id AND error_message IS NOT NULL ORDER BY attempt_number DESC LIMIT 1)`
 
 func scanDetail(row pgx.Row) (Detail, error) {
 	var d Detail
-	err := row.Scan(&d.ID, &d.Kind, &d.Status, &d.Priority, &d.Attempts, &d.Max, &d.Created, &d.Scheduled, &d.Completed, &d.LastError)
+	err := row.Scan(&d.Queue, &d.ID, &d.Kind, &d.Status, &d.Priority, &d.Attempts, &d.Max, &d.Created, &d.Scheduled, &d.Completed, &d.LastError)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrMissing
 	}
 	return d, err
 }
 func (q *Queue) Get(ctx context.Context, id string) (Detail, error) {
-	return scanDetail(q.pool.QueryRow(ctx, "SELECT "+detailFields+" FROM jobs j WHERE id=$1", id))
+	return scanDetail(q.pool.QueryRow(ctx, "SELECT "+detailFields+" FROM jobs j WHERE id=$1 AND application_id=$2", id, application.ID(ctx)))
 }
 
 type Cursor struct {
@@ -74,8 +76,8 @@ func (q *Queue) List(ctx context.Context, status, kind string, after *Cursor, li
 		created = &after.Created
 		id = &after.ID
 	}
-	rows, err := q.pool.Query(ctx, `SELECT `+detailFields+` FROM jobs j WHERE ($1='' OR state=$1) AND ($2='' OR kind=$2)
- AND ($3::timestamptz IS NULL OR (created_at,id)<($3,$4::uuid)) ORDER BY created_at DESC,id DESC LIMIT $5`, status, kind, created, id, limit)
+	rows, err := q.pool.Query(ctx, `SELECT `+detailFields+` FROM jobs j WHERE application_id=$6 AND ($1='' OR state=$1) AND ($2='' OR kind=$2)
+ AND ($3::timestamptz IS NULL OR (created_at,id)<($3,$4::uuid)) ORDER BY created_at DESC,id DESC LIMIT $5`, status, kind, created, id, limit, application.ID(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +101,7 @@ func (q *Queue) transition(ctx context.Context, id string, retry bool, limit int
 		}
 		var state string
 		var max int32
-		err := tx.QueryRow(ctx, "SELECT state,max_attempts FROM jobs WHERE id=$1 FOR UPDATE", id).Scan(&state, &max)
+		err := tx.QueryRow(ctx, "SELECT state,max_attempts FROM jobs WHERE id=$1 AND application_id=$2 FOR UPDATE", id, application.ID(ctx)).Scan(&state, &max)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrMissing
 		}
@@ -137,7 +139,7 @@ func (q *Queue) Stats(ctx context.Context) (Stats, error) {
 	var s Stats
 	var succeeded, cancelled int64
 	err := q.pool.QueryRow(ctx, `SELECT count(*) FILTER(WHERE state='queued'),count(*) FILTER(WHERE state='running'),count(*) FILTER(WHERE state='dead'),count(*) FILTER(WHERE state='succeeded'),count(*) FILTER(WHERE state='cancelled'),
- extract(epoch FROM now()-min(created_at) FILTER(WHERE state='queued'))::float8,count(*) FILTER(WHERE completed_at>=now()-interval '60 seconds' AND state='succeeded') FROM jobs`).Scan(&s.Queued, &s.Running, &s.Dead, &succeeded, &cancelled, &s.Oldest, &s.Completions)
+ extract(epoch FROM now()-min(created_at) FILTER(WHERE state='queued'))::float8,count(*) FILTER(WHERE completed_at>=now()-interval '60 seconds' AND state='succeeded') FROM jobs WHERE application_id=$1`, application.ID(ctx)).Scan(&s.Queued, &s.Running, &s.Dead, &succeeded, &cancelled, &s.Oldest, &s.Completions)
 	s.Counts = map[string]int64{"queued": s.Queued, "running": s.Running, "dead": s.Dead, "succeeded": succeeded, "cancelled": cancelled}
 	return s, err
 }

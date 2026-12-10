@@ -1,5 +1,7 @@
 # Reliable webhook delivery
 
+For multiple applications, configure UUID-qualified destinations and separate signing secrets as described in [Application integration](APPLICATIONS.md). The local demo below uses the legacy application.
+
 A webhook lets an application notify another system when an event happens. Submitting a durable Relay job decouples the producer from receiver availability. The worker sends an event using the same leases, timeouts, retries and attempt history as other jobs.
 
 ## Run the local demo

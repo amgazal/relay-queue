@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/amgazal/relay-queue/internal/application"
 	"io"
 	"net"
 	"net/http"
@@ -72,6 +73,7 @@ type destination struct {
 type Sender struct {
 	targets map[string]destination
 	client  *http.Client
+	public  *http.Client
 	m       *metrics.Metrics
 }
 
@@ -85,8 +87,16 @@ func NewSender(config string, m *metrics.Metrics) (*Sender, error) {
 		}
 	}
 	for id, t := range targets {
+		alias := id
+		owner, name, scoped := strings.Cut(id, "/")
+		if scoped {
+			alias = name
+			if !uuid.MatchString(owner) || owner == application.Legacy {
+				return nil, errors.New("invalid webhook owner")
+			}
+		}
 		u, err := url.Parse(t.URL)
-		if err != nil || !identifier.MatchString(id) || len(t.Secret) < 32 || u.Hostname() == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" {
+		if err != nil || !identifier.MatchString(alias) || len(t.Secret) < 32 || u.Hostname() == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" {
 			return nil, errors.New("invalid webhook destination configuration")
 		}
 		if port := u.Port(); port != "" {
@@ -96,14 +106,19 @@ func NewSender(config string, m *metrics.Metrics) (*Sender, error) {
 			}
 		}
 		ip := net.ParseIP(u.Hostname())
-		if u.Scheme != "https" && !(u.Scheme == "http" && ip != nil && ip.IsLoopback()) {
+		if u.Scheme != "https" && !(!scoped && u.Scheme == "http" && ip != nil && ip.IsLoopback()) {
 			return nil, errors.New("webhooks require HTTPS or a loopback HTTP address")
 		}
 	}
 	transport := &http.Transport{DialContext: (&net.Dialer{Timeout: 3 * time.Second}).DialContext, TLSHandshakeTimeout: 3 * time.Second, ResponseHeaderTimeout: 5 * time.Second, IdleConnTimeout: 30 * time.Second, MaxResponseHeaderBytes: 16 << 10}
-	return &Sender{targets, &http.Client{Transport: transport, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, m}, nil
+	client := &http.Client{Transport: transport, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	publicTransport := transport.Clone()
+	publicTransport.DialContext = dialPublic
+	public := *client
+	public.Transport = publicTransport
+	return &Sender{targets, client, &public, m}, nil
 }
-func (s *Sender) Close() { s.client.CloseIdleConnections() }
+func (s *Sender) Close() { s.client.CloseIdleConnections(); s.public.CloseIdleConnections() }
 func mac(secret, stamp, id string, body []byte) []byte {
 	h := hmac.New(sha256.New, []byte(secret))
 	io.WriteString(h, stamp+"."+id+".")
@@ -127,6 +142,11 @@ func (s *Sender) Deliver(ctx context.Context, raw json.RawMessage) (err error) {
 	if !ok {
 		return fmt.Errorf("%w: invalid webhook event", worker.ErrPermanent)
 	}
+	client := s.client
+	if owner := application.ID(ctx); owner != application.Legacy {
+		id = owner + "/" + id
+		client = s.public
+	}
 	target, ok := s.targets[id]
 	if !ok {
 		return fmt.Errorf("%w: unknown webhook destination", worker.ErrPermanent)
@@ -144,7 +164,7 @@ func (s *Sender) Deliver(ctx context.Context, raw json.RawMessage) (err error) {
 	req.Header.Set("X-Relay-Event-ID", e.ID)
 	req.Header.Set("X-Relay-Timestamp", stamp)
 	req.Header.Set("X-Relay-Signature", "sha256="+hex.EncodeToString(mac(target.Secret, stamp, e.ID, body)))
-	res, err := s.client.Do(req)
+	res, err := client.Do(req)
 	if err != nil {
 		return errors.New("webhook transport failure")
 	}

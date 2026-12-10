@@ -21,6 +21,7 @@ migrate: db-up
 
 test-schema: migrate
 	$(PSQL) < tests/schema.sql
+	docker compose run --rm -T --no-deps -v "$(CURDIR)/tests:/tests:ro" migrate psql -X -f /tests/upgrade.sql
 
 .PHONY: up down logs images demo
 up:

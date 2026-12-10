@@ -1,0 +1,27 @@
+-- Run using psql -f tests/upgrade.sql in a disposable test database.
+\set ON_ERROR_STOP on
+BEGIN;
+CREATE SCHEMA relay_upgrade_test;
+SET LOCAL search_path = relay_upgrade_test;
+\ir ../migrations/001_jobs.sql
+\ir ../migrations/002_queue.sql
+\ir ../migrations/003_api.sql
+\ir ../migrations/004_schedules.sql
+\ir ../migrations/005_demo_events.sql
+INSERT INTO schedules(name,cron,kind,payload,next_run)
+VALUES('prior','0 0 * * *','demo.noop','{}',now()+interval '1 day');
+INSERT INTO jobs(kind,payload,idempotency_key,available_at,schedule_id,occurrence_at)
+SELECT kind,payload,'prior',next_run,id,next_run FROM schedules;
+CREATE TEMP TABLE prior AS SELECT to_jsonb(j) AS snapshot FROM jobs j;
+CREATE TEMP TABLE prior_schedule AS SELECT to_jsonb(s) AS snapshot FROM schedules s;
+\ir ../migrations/006_applications.sql
+DO $$
+BEGIN
+    IF (SELECT count(*) FROM jobs)<>1 OR (SELECT count(*) FROM schedules)<>1 OR
+       NOT EXISTS(SELECT FROM jobs j, prior WHERE to_jsonb(j)-'application_id'-'queue_name'=snapshot
+           AND queue_name='default' AND application_id='00000000-0000-0000-0000-000000000000') OR
+       NOT EXISTS(SELECT FROM schedules s, prior_schedule WHERE to_jsonb(s)-'application_id'-'queue_name'=snapshot
+           AND queue_name='default' AND application_id='00000000-0000-0000-0000-000000000000')
+    THEN RAISE EXCEPTION 'migration changed legacy data'; END IF;
+END $$;
+ROLLBACK;

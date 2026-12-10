@@ -23,12 +23,14 @@ From a fresh clone, use Docker with Compose, OpenSSL, curl and Python 3. Run the
 git clone https://github.com/amgazal/relay-queue.git
 cd relay-queue
 cp -n .env.example .env
-export RELAY_API_KEY="$(openssl rand -hex 32)"
 docker compose up --build -d --wait
 curl -fsS http://127.0.0.1:8080/readyz
 
 base=http://127.0.0.1:8080/v1
-auth="Authorization: Bearer $RELAY_API_KEY"
+app=$(docker compose exec -T api /relay-admin create "Quick start")
+issued=$(docker compose exec -T api /relay-admin issue "$app")
+auth="Authorization: Bearer ${issued#* }"
+unset issued
 job_id=$(curl -fsS -H "$auth" -H 'Content-Type: application/json' \
   -d '{"type":"demo.sleep","payload":{},"idempotency_key":"first-job"}' "$base/jobs" |
   python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
@@ -42,13 +44,14 @@ Poll the job URL again to see its terminal state. An identical submission with t
 
 | Command | What it checks |
 | --- | --- |
+| `python3 examples/two_apps.py` | Uses the running stack to verify two independent applications and retry exhaustion. |
 | `make smoke` | Starts an isolated stack, retries a failing job, dispatches a recurring schedule, sends signed webhooks, scales workers and verifies restart persistence. |
 | `make bench-chaos` | Kills workers after a receiver commit, checks stale-attempt recovery, and reconciles all accepted IDs against PostgreSQL. |
 | `make bench-verify` | Verifies the 22 saved benchmark trials without launching services. |
 
 For an interactive walkthrough, the [runbook](docs/RUNBOOK.md) covers job inspection, retries and recurring schedules. The [Compose webhook demo](docs/DEPLOYMENT.md#optional-webhook-profile) uses a configured HTTPS destination. Submitting its example twice creates two jobs and one receiver effect.
 
-## Measured performance
+## Historical v1.0 performance
 
 Local Apple M1, eight Docker CPUs, PostgreSQL 17.12. Each figure below is the median of three 2,000-job bursts; each worker had four execution slots.
 
@@ -81,7 +84,7 @@ CI runs formatting, vet, build, the race-enabled Go suite against PostgreSQL, sc
 | [Deployment](docs/DEPLOYMENT.md) · [Runbook](docs/RUNBOOK.md) | Configuration, startup, backups and diagnosing stalled work |
 | [Webhooks](docs/WEBHOOKS.md) · [Observability](docs/OBSERVABILITY.md) | Signatures, durable deduplication, metrics and PromQL |
 
-All API key holders can manage all jobs. Metrics endpoints are unauthenticated and intended for protected networks. PostgreSQL availability and durable storage are operational dependencies. The local benchmark measures short runs on a shared machine. External effects require handler-specific idempotency.
+Each application credential manages its own jobs and schedules. See [Application integration](docs/APPLICATIONS.md) for provisioning, queue routing, migration and a two-client demo. Metrics endpoints are unauthenticated and intended for protected networks. PostgreSQL availability and durable storage are operational dependencies. The local benchmark measures short runs on a shared machine. External effects require handler-specific idempotency.
 
 ## License
 

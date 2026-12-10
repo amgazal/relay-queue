@@ -14,7 +14,7 @@ docker compose up -d --scale worker=2
 
 Health checks process liveness; readiness checks a database ping with a one-second timeout. Check migration status separately. Each worker generates its own ID. To stop and retain the database, run `docker compose --profile demo down`. The default 35-second worker container stop deadline leaves time for its 20-second drain period.
 
-Set POSTGRES_USER, POSTGRES_DB, POSTGRES_PASSWORD and POSTGRES_PORT before initializing a volume. The API requires RELAY_API_KEY. Tune RELAY_CONCURRENCY, RELAY_LEASE and RELAY_HANDLER_TIMEOUT together: a long handler needs capacity and heartbeats throughout execution. RELAY_MAX_ACTIVE_JOBS counts queued and running jobs. Match this setting across API replicas. See the [full environment table](DEPLOYMENT.md#configuration) and [metrics settings](OBSERVABILITY.md).
+Set POSTGRES_USER, POSTGRES_DB, POSTGRES_PASSWORD and POSTGRES_PORT before initializing a volume. Issue API credentials with relay-admin. RELAY_API_KEY is optional legacy access. Tune RELAY_CONCURRENCY, RELAY_LEASE and RELAY_HANDLER_TIMEOUT together: a long handler needs capacity and heartbeats throughout execution. RELAY_MAX_ACTIVE_JOBS counts queued and running jobs. Match this setting across API replicas. See the [full environment table](DEPLOYMENT.md#configuration) and [metrics settings](OBSERVABILITY.md).
 
 ## Walk through retry and scheduling
 

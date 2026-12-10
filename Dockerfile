@@ -14,6 +14,7 @@ COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certifica
 USER 65532:65532
 
 FROM runtime AS api
+COPY --from=build /out/relay-admin /relay-admin
 COPY --from=build /out/relay-api /relay-api
 ENTRYPOINT ["/relay-api"]
 

@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/amgazal/relay-queue/internal/application"
 	"github.com/amgazal/relay-queue/internal/metrics"
 	"math"
 	"math/rand/v2"
+	"regexp"
 	"strings"
 	"time"
 
@@ -27,16 +29,24 @@ const (
 	ErrLeaseLost Error = "claim is no longer valid"
 )
 
+var routePattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
+
+func ValidRoute(name string) bool { return routePattern.MatchString(name) }
+
 type Queue struct {
 	pool    *pgxpool.Pool
 	Metrics *metrics.Metrics
+	Routes  []string
 }
 
 func New(pool *pgxpool.Pool) *Queue { return WithMetrics(pool, metrics.New(nil)) }
 
-func WithMetrics(pool *pgxpool.Pool, m *metrics.Metrics) *Queue { return &Queue{pool, m} }
+func WithMetrics(pool *pgxpool.Pool, m *metrics.Metrics) *Queue {
+	return &Queue{pool: pool, Metrics: m}
+}
 
 type Submission struct {
+	Queue          string
 	Kind           string
 	Payload        json.RawMessage
 	Priority       int32
@@ -46,6 +56,7 @@ type Submission struct {
 }
 
 type Job struct {
+	ApplicationID, Queue                string
 	ID, Kind, State                     string
 	Payload                             json.RawMessage
 	Priority, AttemptCount, MaxAttempts int32
@@ -59,10 +70,10 @@ type Claim struct {
 	LeaseExpiresAt time.Time
 }
 
-const fields = "j.id::text,j.kind,j.state,j.payload,j.priority,j.attempt_count,j.max_attempts,j.available_at"
+const fields = "j.id::text,j.kind,j.state,j.payload,j.priority,j.attempt_count,j.max_attempts,j.available_at,j.application_id::text,j.queue_name"
 
 func (j *Job) columns() []any {
-	return []any{&j.ID, &j.Kind, &j.State, &j.Payload, &j.Priority, &j.AttemptCount, &j.MaxAttempts, &j.AvailableAt}
+	return []any{&j.ID, &j.Kind, &j.State, &j.Payload, &j.Priority, &j.AttemptCount, &j.MaxAttempts, &j.AvailableAt, &j.ApplicationID, &j.Queue}
 }
 
 func (q *Queue) Enqueue(ctx context.Context, s Submission) (Job, error) {
@@ -77,6 +88,23 @@ func (q *Queue) Submit(ctx context.Context, s Submission, delay int32, limit int
 	err := pgx.BeginTxFunc(ctx, q.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		var err error
 		j, created, err = SubmitTx(ctx, tx, s, delay, limit)
+		if err != nil || !created {
+			return err
+		}
+		// Serialize the admission decision across replicas. Replays have no cost.
+		var budget int
+		err = tx.QueryRow(ctx, "SELECT submissions_per_minute FROM applications WHERE id=$1 AND submissions_per_minute>0 FOR NO KEY UPDATE", application.ID(ctx)).Scan(&budget)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		var exceeded bool
+		err = tx.QueryRow(ctx, "SELECT count(*)>$2 FROM jobs WHERE application_id=$1 AND created_at>=clock_timestamp()-interval '1 minute'", application.ID(ctx), budget).Scan(&exceeded)
+		if exceeded {
+			return ErrCapacity
+		}
 		return err
 	})
 	if errors.Is(err, ErrConflict) {
@@ -108,9 +136,12 @@ func SubmitTx(ctx context.Context, tx pgx.Tx, s Submission, delay int32, limit i
 	if err := admissionLock(ctx, tx, limit); err != nil {
 		return Job{}, false, err
 	}
-	args := []any{s.Kind, s.Payload, s.Priority, s.ScheduledAt, s.MaxAttempts, s.IdempotencyKey, delay}
-	err := tx.QueryRow(ctx, `INSERT INTO jobs AS j(kind,payload,priority,requested_at,available_at,max_attempts,idempotency_key,delay_seconds)
- VALUES($1,$2,$3,$4,coalesce($4,now()+$7::integer * interval '1 second'),$5,$6,$7) ON CONFLICT(idempotency_key) DO NOTHING RETURNING `+fields, args...).Scan(j.columns()...)
+	if s.Queue == "" {
+		s.Queue = "default"
+	}
+	args := []any{s.Kind, s.Payload, s.Priority, s.ScheduledAt, s.MaxAttempts, s.IdempotencyKey, delay, application.ID(ctx), s.Queue}
+	err := tx.QueryRow(ctx, `INSERT INTO jobs AS j(kind,payload,priority,requested_at,available_at,max_attempts,idempotency_key,delay_seconds,application_id,queue_name)
+ VALUES($1,$2,$3,$4,coalesce($4,now()+$7::integer * interval '1 second'),$5,$6,$7,$8,$9) ON CONFLICT(application_id,idempotency_key) DO NOTHING RETURNING `+fields, args...).Scan(j.columns()...)
 	if err == nil {
 		return j, true, checkCapacity(ctx, tx, limit)
 	}
@@ -119,8 +150,8 @@ func SubmitTx(ctx context.Context, tx pgx.Tx, s Submission, delay int32, limit i
 	}
 	// A fresh READ COMMITTED snapshot sees the winning insert after a concurrent conflict.
 	var same bool
-	err = tx.QueryRow(ctx, `SELECT `+fields+`,kind=$1 AND payload=$2 AND priority=$3 AND requested_at IS NOT DISTINCT FROM $4 AND coalesce(original_max_attempts,max_attempts)=$5 AND delay_seconds=$7
- FROM jobs j WHERE idempotency_key=$6`, args...).Scan(append(j.columns(), &same)...)
+	err = tx.QueryRow(ctx, `SELECT `+fields+`,kind=$1 AND payload=$2 AND priority=$3 AND requested_at IS NOT DISTINCT FROM $4 AND coalesce(original_max_attempts,max_attempts)=$5 AND delay_seconds=$7 AND queue_name=$9
+ FROM jobs j WHERE idempotency_key=$6 AND application_id=$8`, args...).Scan(append(j.columns(), &same)...)
 	if err == nil && !same {
 		return Job{}, false, ErrConflict
 	}
@@ -134,8 +165,12 @@ func (q *Queue) Claim(ctx context.Context, worker string, limit int, lease time.
 		return nil, ErrInvalid
 	}
 	// The history insert consumes the updated rows, so both writes succeed or roll back together.
+	routes := q.Routes
+	if routes == nil {
+		routes = []string{"default"}
+	}
 	rows, err := q.pool.Query(ctx, `WITH candidates AS (
- SELECT id FROM jobs WHERE state='queued' AND available_at<=statement_timestamp() AND attempt_count<max_attempts
+ SELECT id FROM jobs WHERE queue_name=ANY($4::text[]) AND state='queued' AND available_at<=statement_timestamp() AND attempt_count<max_attempts
  ORDER BY priority DESC,available_at,id LIMIT $1 FOR UPDATE SKIP LOCKED
  ), claimed AS (
  UPDATE jobs j SET state='running',attempt_count=attempt_count+1,lease_owner=$2,lock_token=gen_random_uuid(),
@@ -145,7 +180,7 @@ func (q *Queue) Claim(ctx context.Context, worker string, limit int, lease time.
  INSERT INTO job_attempts(job_id,attempt_number,worker_id,lock_token)
  SELECT id,attempt_count,lease_owner,lock_token FROM claimed RETURNING job_id
  ) SELECT `+fields+`,j.lock_token::text,j.lease_expires_at FROM claimed j JOIN history h ON h.job_id=j.id
- ORDER BY j.priority DESC,j.available_at,j.id`, limit, worker, lease.Microseconds())
+ ORDER BY j.priority DESC,j.available_at,j.id`, limit, worker, lease.Microseconds(), routes)
 	if err != nil {
 		return nil, err
 	}

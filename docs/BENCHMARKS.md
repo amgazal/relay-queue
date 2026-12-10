@@ -95,3 +95,15 @@ The controller observes the parked database backend and committed receiver row, 
 
 The verifier compares the set of returned UUIDs with the durable rows for the run; the report retains a digest of the sorted accepted IDs. It also checks attempt numbering, budgets, final outcomes and absence of overlapping recorded attempts. Expired claim holders cannot finalize through the queue's token and lease checks; the existing PostgreSQL queue tests exercise those rejected operations directly. The webhook crash trial requires an expired first attempt, a successful second attempt, two receiver accepts and one effect. Extra claims are counted from attempt history. Only receiver evidence establishes repeated execution of the external effect path. A terminal dead job still counts as accounted for.
 
+
+## Phase 9 crash-recovery comparison
+
+The 10,000-job burst includes three control jobs. Each trial reconciled 10,003 accepted IDs, 10,002 successful jobs, one deliberately exhausted job and one receiver effect from two webhook deliveries.
+
+| Trial | Admissions/s | Completions/s | Enqueue p99 | End-to-end p99 | Drain |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Recorded v1.0 | 3,873.41 | 521.13 | 9.344 ms | 8.349 s | 11.995 s |
+| Phase 9 during Compose smoke | 3,324.71 | 434.70 | 12.144 ms | 15.325 s | 15.362 s |
+| Phase 9 without concurrent smoke | 3,462.14 | 505.80 | 9.729 ms | 12.282 s | 12.267 s |
+
+The isolated comparison measured 10.6% lower admission throughput, 2.9% lower completion throughput and 47.1% longer end-to-end p99. Single trials cannot distinguish implementation cost from host and recovery timing variability. This benchmark uses the migrated application, unqualified demo destination and default route. It does not measure database-issued key authentication, mixed-application contention or public webhook networking. A smaller intermediate 200-job burst also reconciled 203 accepted jobs, including one deliberately exhausted job. The raw isolated report records the working tree's base commit. [Phase 9 measurement](../benchmarks/phase9-chaos.json)

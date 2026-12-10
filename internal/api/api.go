@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"github.com/amgazal/relay-queue/internal/application"
 	"github.com/amgazal/relay-queue/internal/metrics"
 	"io"
 	"log/slog"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/amgazal/relay-queue/internal/queue"
 	"github.com/amgazal/relay-queue/internal/scheduler"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -76,7 +78,7 @@ func New(pool *pgxpool.Pool, key string, limit int, log *slog.Logger) (http.Hand
 	return WithMetrics(pool, key, limit, log, metrics.New(nil))
 }
 func WithMetrics(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *metrics.Metrics) (http.Handler, error) {
-	if pool == nil || log == nil || limit < 0 || strings.TrimSpace(key) == "" || strings.ContainsAny(key, " \r\n\t") {
+	if pool == nil || log == nil || limit < 0 || strings.ContainsAny(key, " \r\n\t") {
 		return nil, errors.New("invalid API configuration")
 	}
 	s := server{queue.WithMetrics(pool, m), pool, limit, scheduler.WithMetrics(pool, limit, m)}
@@ -136,17 +138,31 @@ func WithMetrics(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m 
 			}
 			log.Log(r.Context(), level, "request", "request_id", id, "route", route, "status", w.status, "duration", time.Since(start))
 		}()
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
 		if r.URL.Path == "/v1" || strings.HasPrefix(r.URL.Path, "/v1/") {
 			token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 			got := sha256.Sum256([]byte(token))
-			if !ok || len(r.Header.Values("Authorization")) != 1 || subtle.ConstantTimeCompare(got[:], digest[:]) != 1 {
+			var owner string
+			if ok && token != "" && len(r.Header.Values("Authorization")) == 1 {
+				var err error
+				if key != "" && subtle.ConstantTimeCompare(got[:], digest[:]) == 1 {
+					err = pool.QueryRow(ctx, "SELECT id::text FROM applications WHERE id=$1 AND status='active'", application.Legacy).Scan(&owner)
+				} else {
+					err = pool.QueryRow(ctx, "SELECT a.id::text FROM application_keys k JOIN applications a ON a.id=k.application_id WHERE k.digest=$1 AND k.revoked_at IS NULL AND a.status='active'", got[:]).Scan(&owner)
+				}
+				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+					dbError(w, err)
+					return
+				}
+			}
+			if owner == "" {
 				w.Header().Set("WWW-Authenticate", "Bearer")
 				problem(w, 401, "UNAUTHORIZED", "Bearer credential required.")
 				return
 			}
+			ctx = application.WithID(ctx, owner)
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-		defer cancel()
 		r = r.WithContext(ctx)
 		mux.ServeHTTP(w, r)
 	}), nil
@@ -155,6 +171,7 @@ func WithMetrics(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m 
 const bodyLimit = 1 << 20
 
 type submission struct {
+	Queue    string
 	Type     string
 	Payload  json.RawMessage
 	Priority int32
@@ -163,14 +180,25 @@ type submission struct {
 	Key      *string
 }
 
+func allowedKind(ctx context.Context, kind string) bool {
+	if application.ID(ctx) == application.Legacy {
+		return true
+	}
+	switch kind {
+	case "demo.noop", "demo.sleep", "demo.fail", "demo.wait", "webhook.deliver":
+		return true
+	}
+	return false
+}
 func decode(data []byte) (submission, bool) {
 	var s submission
 	s.Max = 5
-	fields := map[string]any{"type": &s.Type, "payload": &s.Payload, "priority": &s.Priority, "max_attempts": &s.Max, "delay_seconds": &s.Delay, "idempotency_key": &s.Key}
+	s.Queue = "default"
+	fields := map[string]any{"queue": &s.Queue, "type": &s.Type, "payload": &s.Payload, "priority": &s.Priority, "max_attempts": &s.Max, "delay_seconds": &s.Delay, "idempotency_key": &s.Key}
 	if !decodeFields(data, fields) {
 		return s, false
 	}
-	return s, strings.TrimSpace(s.Type) != "" && len(s.Type) <= 128 && len(s.Payload) > 0 && s.Priority >= -1000 && s.Priority <= 1000 && s.Max >= 1 && s.Max <= 1000 && s.Delay >= 0 && s.Delay <= 31536000 && (s.Key == nil || (strings.TrimSpace(*s.Key) != "" && len(*s.Key) <= 256))
+	return s, queue.ValidRoute(s.Queue) && strings.TrimSpace(s.Type) != "" && len(s.Type) <= 128 && len(s.Payload) > 0 && s.Priority >= -1000 && s.Priority <= 1000 && s.Max >= 1 && s.Max <= 1000 && s.Delay >= 0 && s.Delay <= 31536000 && (s.Key == nil || (strings.TrimSpace(*s.Key) != "" && len(*s.Key) <= 256))
 }
 func decodeFields(data []byte, fields map[string]any) bool {
 	d := json.NewDecoder(bytes.NewReader(data))
@@ -207,11 +235,11 @@ func (s server) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input, ok := decode(data)
-	if !ok {
+	if !ok || !allowedKind(r.Context(), input.Type) {
 		bad(w, "Invalid job submission.")
 		return
 	}
-	j, created, err := s.q.Submit(r.Context(), queue.Submission{Kind: input.Type, Payload: input.Payload, Priority: input.Priority, MaxAttempts: input.Max, IdempotencyKey: input.Key}, input.Delay, s.limit)
+	j, created, err := s.q.Submit(r.Context(), queue.Submission{Queue: input.Queue, Kind: input.Type, Payload: input.Payload, Priority: input.Priority, MaxAttempts: input.Max, IdempotencyKey: input.Key}, input.Delay, s.limit)
 	if err != nil {
 		dbError(w, err)
 		return
@@ -221,7 +249,7 @@ func (s server) submit(w http.ResponseWriter, r *http.Request) {
 		code = 201
 	}
 	w.Header().Set("Location", "/v1/jobs/"+j.ID)
-	write(w, code, map[string]any{"id": j.ID, "type": j.Kind, "status": j.State, "priority": j.Priority, "attempt_count": j.AttemptCount, "max_attempts": j.MaxAttempts, "scheduled_at": j.AvailableAt})
+	write(w, code, map[string]any{"id": j.ID, "queue": j.Queue, "type": j.Kind, "status": j.State, "priority": j.Priority, "attempt_count": j.AttemptCount, "max_attempts": j.MaxAttempts, "scheduled_at": j.AvailableAt})
 }
 func uuid(s string) bool {
 	var u pgtype.UUID
@@ -337,8 +365,8 @@ func (s server) createSchedule(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in scheduler.Input
-	if !decodeFields(data, map[string]any{"name": &in.Name, "cron": &in.Cron, "type": &in.Kind, "payload": &in.Payload}) {
+	in := scheduler.Input{Queue: "default"}
+	if !decodeFields(data, map[string]any{"queue": &in.Queue, "name": &in.Name, "cron": &in.Cron, "type": &in.Kind, "payload": &in.Payload}) || !queue.ValidRoute(in.Queue) || !allowedKind(r.Context(), in.Kind) {
 		bad(w, "Invalid schedule submission.")
 		return
 	}

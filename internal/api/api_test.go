@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/amgazal/relay-queue/internal/queue"
+	"github.com/amgazal/relay-queue/internal/scheduler"
 	"github.com/amgazal/relay-queue/internal/testdb"
 	"github.com/amgazal/relay-queue/internal/worker"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -293,4 +295,114 @@ func TestScheduleEndpoints(t *testing.T) {
 		}
 	}
 	f.call("GET", path+"/00000000-0000-0000-0000-000000000000", "", 404)
+}
+
+func TestApplicationBoundaries(t *testing.T) {
+	f := setup(t, 0)
+	app := func(name string) string {
+		var id string
+		if err := f.p.QueryRow(t.Context(), "INSERT INTO applications(name) VALUES($1) RETURNING id::text", name).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	issue := func(id, key string) {
+		digest := sha256.Sum256([]byte(key))
+		if _, err := f.p.Exec(t.Context(), "INSERT INTO application_keys(application_id,digest) VALUES($1,$2)", id, digest[:]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, b := app("A"), app("B")
+	issue(a, "first")
+	issue(a, "rotated")
+	issue(b, "second")
+	call := func(key, method, path, body string, status int) map[string]any {
+		t.Helper()
+		r, e := f.request(method, path, body, key)
+		if e != nil || r.status != status {
+			t.Fatalf("%s %s: %v %+v", method, path, e, r)
+		}
+		return r.data
+	}
+	const body = `{"type":"demo.noop","queue":"mail","payload":{},"idempotency_key":"one"}`
+	first := call("first", "POST", "/v1/jobs", body, 201)["id"].(string)
+	second := call("second", "POST", "/v1/jobs", body, 201)["id"].(string)
+	if first == second {
+		t.Fatal("shared job")
+	}
+	call("rotated", "POST", "/v1/jobs", body, 200)
+	call("rotated", "POST", "/v1/jobs", strings.Replace(body, "mail", "sms", 1), 409)
+	call("second", "GET", "/v1/jobs/"+first, "", 404)
+	for _, op := range []string{"cancel", "retry"} {
+		call("second", "POST", "/v1/jobs/"+first+"/"+op, "", 404)
+	}
+	jobs := call("second", "GET", "/v1/jobs", "", 200)["jobs"].([]any)
+	if len(jobs) != 1 || jobs[0].(map[string]any)["id"] != second {
+		t.Fatal(jobs)
+	}
+	schedule := call("first", "POST", "/v1/schedules", `{"queue":"mail","name":"weekly","type":"demo.noop","cron":"0 0 * * 1","payload":{}}`, 201)["id"].(string)
+	call("second", "DELETE", "/v1/schedules/"+schedule, "", 404)
+	call("second", "GET", "/v1/schedules/"+schedule, "", 404)
+	schedules := call("second", "GET", "/v1/schedules", "", 200)["schedules"].([]any)
+	if len(schedules) != 0 {
+		t.Fatal(schedules)
+	}
+	call("second", "POST", "/v1/applications", "{}", 404)
+	digest := sha256.Sum256([]byte("first"))
+	if _, err := f.p.Exec(t.Context(), "UPDATE application_keys SET revoked_at=now() WHERE digest=$1", digest[:]); err != nil {
+		t.Fatal(err)
+	}
+	call("first", "GET", "/v1/jobs/"+first, "", 401)
+	call("rotated", "GET", "/v1/jobs/"+first, "", 200)
+	q := queue.New(f.p)
+	claims, err := q.Claim(t.Context(), "default", 2, time.Minute)
+	if err != nil || len(claims) != 0 {
+		t.Fatal(claims, err)
+	}
+	q.Routes = []string{"mail"}
+	claims, err = q.Claim(t.Context(), "mail", 2, time.Minute)
+	if err != nil || len(claims) != 2 {
+		t.Fatal(claims, err)
+	}
+	// Dispatch a real occurrence and inspect the committed ownership and route.
+	if _, err := f.p.Exec(t.Context(), "UPDATE schedules SET next_run=now() WHERE id=$1", schedule); err != nil {
+		t.Fatal(err)
+	}
+	dispatched, err := scheduler.New(f.p, 0).Dispatch(t.Context())
+	if err != nil || !dispatched {
+		t.Fatal(dispatched, err)
+	}
+	var occurrence string
+	if err := f.p.QueryRow(t.Context(), "SELECT id::text FROM jobs WHERE schedule_id=$1 AND queue_name='mail' AND application_id=$2", schedule, a).Scan(&occurrence); err != nil {
+		t.Fatal(err)
+	}
+	call("second", "GET", "/v1/jobs/"+occurrence, "", 404)
+	call("rotated", "GET", "/v1/jobs/"+occurrence, "", 200)
+
+	// Without a global capacity lock, the application unique index arbitrates races.
+	responses := make(chan reply, 12)
+	var wg sync.WaitGroup
+	for range 12 {
+		wg.Go(func() {
+			r, err := f.request("POST", "/v1/jobs", strings.Replace(body, "one", "concurrent", 1), "rotated")
+			if err != nil {
+				t.Error(err)
+			}
+			responses <- r
+		})
+	}
+	wg.Wait()
+	close(responses)
+	counts := map[int]int{}
+	for response := range responses {
+		counts[response.status]++
+	}
+	if counts[201] != 1 || counts[200] != 11 {
+		t.Fatal(counts)
+	}
+	if _, err := f.p.Exec(t.Context(), "UPDATE applications SET submissions_per_minute=1 WHERE id=$1", b); err != nil {
+		t.Fatal(err)
+	}
+	call("second", "POST", "/v1/jobs", strings.Replace(body, "one", "two", 1), 429)
+	call("second", "POST", "/v1/jobs", body, 200)
 }

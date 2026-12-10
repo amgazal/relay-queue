@@ -1,6 +1,6 @@
 # Relay HTTP API
 
-The local base URL is `http://127.0.0.1:8080`. Supply `Authorization: Bearer <key>` on all `/v1` requests. Configure a high-entropy key through `RELAY_API_KEY`. All holders have full access to all jobs. Use TLS when crossing a network boundary. Responses include a server-generated `X-Request-ID`. Request logs include the registered route pattern, status, duration and request ID. Normal requests log at debug level.
+The local base URL is `http://127.0.0.1:8080`. Supply `Authorization: Bearer <key>` on all `/v1` requests. Issue an application key using the [operator CLI](APPLICATIONS.md). Jobs, lists, stats and schedules are scoped to the authenticated application. Use TLS when crossing a network boundary. Responses include a server-generated `X-Request-ID`. Request logs include the registered route pattern, status, duration and request ID. Normal requests log at debug level.
 
 ## Submit a job
 
@@ -8,12 +8,13 @@ The local base URL is `http://127.0.0.1:8080`. Supply `Authorization: Bearer <ke
 
 | Field | Rules |
 | --- | --- |
-| type | Required nonblank string, at most 128 UTF-8 bytes. Workers resolve handler names at execution time. |
+| type | Required nonblank string, at most 128 UTF-8 bytes. Provisioned applications must select a registered type from the integration guide. |
+| queue | Optional workload route, default `default`. See [queue naming and consumption](APPLICATIONS.md). |
 | payload | Required JSON value, including null, representable as PostgreSQL jsonb. |
 | priority | Integer from −1000 to 1000. Default 0. Higher runs first among eligible jobs. |
 | max_attempts | Integer from 1 to 1000. Default 5. |
 | delay_seconds | Integer from 0 to 31536000. Default 0. Relative to submission in PostgreSQL. |
-| idempotency_key | Optional nonblank string up to 256 UTF-8 bytes. Globally unique. |
+| idempotency_key | Optional nonblank string up to 256 UTF-8 bytes. Unique within the application. |
 
 Example request:
 
@@ -52,7 +53,7 @@ Send an empty body. Both return the updated job detail on success (200), 404 for
 
 ## Stats and health
 
-`GET /v1/stats` returns counts for all five states, queue_depth (all queued jobs including delayed jobs), running and dead counts, oldest_queued_age_seconds (since creation, null if empty), and completions_last_60s (successful completions during the trailing minute). All metrics come from a single database snapshot.
+`GET /v1/stats` returns application-scoped counts for all five states, queue_depth (all queued jobs including delayed jobs), running and dead counts, oldest_queued_age_seconds (since creation, null if empty), and completions_last_60s (successful completions during the trailing minute). All metrics come from a single database snapshot.
 
 `GET /healthz` returns 200 with `{"status":"alive"}`. `GET /readyz` returns 200 with `{"status":"ready"}` after a successful database ping or 503 if the ping fails or exceeds one second. Both probes are public.
 
@@ -102,7 +103,7 @@ Example response:
 {"name":"Weekday report","cron":"0 9 * * MON-FRI","type":"demo.sleep","payload":{},"id":"14fb7078-456a-49a7-a143-a687464bcb8f","enabled":true,"next_run":"2026-11-18T09:00:00Z","created_at":"2026-11-17T15:00:00Z","updated_at":"2026-11-17T15:00:00Z"}
 ```
 
-All four request fields are required. Name and type are nonblank strings of up to 128 UTF-8 bytes. Payload can be any PostgreSQL jsonb value, including null. The existing 1 MiB body limit, strict field validation, JSON errors, and UUID validation apply. Schedules store and return the payload to authenticated clients. A disabled schedule retains its last planned next_run for inspection.
+The four fields shown are required. An optional queue field defaults to default and is inherited by each occurrence. Name and type are nonblank strings of up to 128 UTF-8 bytes. Payload can be any PostgreSQL jsonb value, including null. The existing 1 MiB body limit, strict field validation, JSON errors, and UUID validation apply. Schedules store and return the payload to authenticated clients. A disabled schedule retains its last planned next_run for inspection.
 
 Cron expressions (up to 256 bytes) use minute, hour, day of month, month, and day of week in order. The parser supports wildcards, lists, ranges, steps, and standard three-letter month and weekday names. Sunday is 0. When both day fields are restricted, either may match. Seconds, descriptors such as `@daily`, question marks and time-zone overrides are rejected. Creation requires a calculable future match.
 

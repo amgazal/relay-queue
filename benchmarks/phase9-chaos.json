@@ -1,0 +1,98 @@
+{
+  "initial_relations": "job_attempts|8192|24576\njobs|8192|81920",
+  "project": "relay-bench-9b7bdf22d977",
+  "command": [
+    "python3",
+    "benchmarks/run.py",
+    "chaos",
+    "--chaos-jobs",
+    "10000",
+    "--output",
+    "/tmp/relay-phase9-isolated.json"
+  ],
+  "hardware": {
+    "architecture": "aarch64",
+    "docker_cpus": 8,
+    "docker_bytes": 8319770624,
+    "engine": "29.7.2",
+    "host": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "host_cpus": 8,
+    "host_bytes": 17179869184,
+    "cpu": "Apple M1"
+  },
+  "go": "go version go1.27.4 linux/arm64",
+  "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "k6": "grafana/k6:1.3.0",
+  "commit": "f9330b949d47e9f7bba88e33e0ad3e82c3a2b1b8",
+  "settings": {
+    "autovacuum": "on",
+    "effective_cache_size": "5242888kB",
+    "fsync": "on",
+    "max_connections": "100",
+    "max_wal_size": "1024MB",
+    "shared_buffers": "163848kB",
+    "synchronous_commit": "on",
+    "work_mem": "4096kB"
+  },
+  "runs": [
+    {
+      "matched": 10003,
+      "unexpected_ids": 0,
+      "accepted": 10003,
+      "ledger_sha256": "d76f368244d3ecabf7182e553d9d36f3f0b4e652709c1680537a6b409be2ece4",
+      "succeeded": 10002,
+      "dead": 1,
+      "attempts": 10017,
+      "extra_attempts": 14,
+      "expired": 14,
+      "overlapping_attempts": 0,
+      "invalid_history": 0,
+      "graceful_history": [
+        "succeeded"
+      ],
+      "webhook_history": [
+        "expired",
+        "succeeded"
+      ],
+      "accepted_deliveries": 2,
+      "receiver_effects": 1,
+      "mode": "chaos",
+      "replicas": 4,
+      "repeat": 1,
+      "expected": 10003,
+      "load_jobs": 10000,
+      "errors": 0,
+      "replays": 1000,
+      "elapsed_s": 15.582,
+      "deadline_s": 300,
+      "http_requests": 11000,
+      "http_span_s": 2.888,
+      "request_rps": 3808.35,
+      "admitted_rps": 3462.14,
+      "enqueue_ms": [
+        3.782,
+        6.659,
+        9.729
+      ],
+      "e2e_ms": [
+        10636.57,
+        12239.451,
+        12281.815
+      ],
+      "completion_rps": 505.8,
+      "drain_s": 12.267,
+      "samples": [],
+      "resources": [
+        {
+          "Name": "relay-bench-9b7bdf22d977-db-1",
+          "CPUPerc": "144.30%",
+          "MemUsage": "46.27MiB / 7.748GiB"
+        }
+      ],
+      "warmup_s": 0.796,
+      "http_rejections": 0
+    }
+  ],
+  "relations": "job_attempts|1605632|2056192\njobs|3047424|6414336",
+  "plans": "Limit  (cost=0.28..5.15 rows=1 width=34) (actual time=0.013..0.014 rows=1 loops=1)\n  Buffers: shared hit=4\n  ->  LockRows  (cost=0.28..814.58 rows=167 width=34) (actual time=0.013..0.013 rows=1 loops=1)\n        Buffers: shared hit=4\n        ->  Index Scan using jobs_priority_idx on jobs  (cost=0.28..812.91 rows=167 width=34) (actual time=0.011..0.011 rows=1 loops=1)\n              Index Cond: (available_at <= statement_timestamp())\n              Filter: ((attempt_count < max_attempts) AND (state = 'queued'::text))\n              Buffers: shared hit=3\nPlanning:\n  Buffers: shared hit=119\nPlanning Time: 0.142 ms\nExecution Time: 0.019 ms\nHashAggregate  (cost=525.50..525.53 rows=3 width=17) (actual time=3.083..3.084 rows=3 loops=1)\n  Group Key: state\n  Batches: 1  Memory Usage: 24kB\n  Buffers: shared hit=367\n  ->  Seq Scan on jobs  (cost=0.00..472.67 rows=10567 width=9) (actual time=0.004..1.615 rows=10567 loops=1)\n        Buffers: shared hit=367\nPlanning:\n  Buffers: shared hit=4\nPlanning Time: 0.025 ms\nExecution Time: 3.097 ms\nInsert on jobs  (cost=0.00..0.02 rows=0 width=0) (actual time=0.152..0.152 rows=0 loops=1)\n  Buffers: shared hit=21\n  ->  Result  (cost=0.00..0.02 rows=1 width=332) (actual time=0.032..0.032 rows=1 loops=1)\nPlanning Time: 0.011 ms\nTrigger for constraint jobs_schedule_id_fkey: time=0.004 calls=1\nTrigger for constraint jobs_application_id_fkey: time=0.125 calls=1\nTrigger for constraint jobs_application_id_schedule_id_fkey: time=0.002 calls=1\nExecution Time: 0.297 ms\nInsert on job_attempts  (cost=0.00..1.07 rows=0 width=0) (actual time=0.137..0.137 rows=0 loops=1)\n  Buffers: shared hit=57\n  ->  Subquery Scan on \"*SELECT*\"  (cost=0.00..1.07 rows=1 width=148) (actual time=0.011..0.012 rows=1 loops=1)\n        Buffers: shared hit=2\n        ->  Limit  (cost=0.00..1.05 rows=1 width=68) (actual time=0.011..0.011 rows=1 loops=1)\n              Buffers: shared hit=2\n              ->  Seq Scan on jobs  (cost=0.00..526.75 rows=500 width=68) (actual time=0.011..0.011 rows=1 loops=1)\n                    Filter: ((kind = 'demo.noop'::text) AND (attempt_count = 0))\n                    Buffers: shared hit=2\nPlanning:\n  Buffers: shared hit=7\nPlanning Time: 0.057 ms\nTrigger for constraint job_attempts_job_id_fkey: time=0.070 calls=1\nExecution Time: 0.214 ms"
+}

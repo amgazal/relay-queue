@@ -1,0 +1,61 @@
+// relay-admin uses operator database access. It has no HTTP listener.
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func run(args []string) error {
+	if len(args) != 2 {
+		return errors.New("usage: relay-admin create NAME | issue APP_ID | revoke KEY_ID | disable APP_ID")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	url := os.Getenv("RELAY_DATABASE_URL")
+	if url == "" {
+		return errors.New("RELAY_DATABASE_URL required")
+	}
+	db, err := pgxpool.New(ctx, url)
+	if err != nil {
+		return errors.New("invalid database configuration")
+	}
+	defer db.Close()
+	var id string
+	switch args[0] {
+	case "create":
+		err = db.QueryRow(ctx, "INSERT INTO applications(name) VALUES($1) RETURNING id::text", args[1]).Scan(&id)
+	case "issue":
+		key := rand.Text() + rand.Text()
+		digest := sha256.Sum256([]byte(key))
+		err = db.QueryRow(ctx, "INSERT INTO application_keys(application_id,digest) SELECT id,$2 FROM applications WHERE id=$1 AND status='active' RETURNING id::text", args[1], digest[:]).Scan(&id)
+		if err == nil {
+			_, err = fmt.Println(id, key)
+			return err
+		}
+	case "revoke":
+		err = db.QueryRow(ctx, "UPDATE application_keys SET revoked_at=coalesce(revoked_at,now()) WHERE id=$1 RETURNING id::text", args[1]).Scan(&id)
+	case "disable":
+		err = db.QueryRow(ctx, "UPDATE applications SET status='disabled' WHERE id=$1 RETURNING id::text", args[1]).Scan(&id)
+	default:
+		return errors.New("unknown administrative operation")
+	}
+	if err != nil {
+		return errors.New("administrative operation failed")
+	}
+	_, err = fmt.Println(id)
+	return err
+}
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}

@@ -1,6 +1,6 @@
 # Running Relay with Docker
 
-The default stack requires Docker with Compose and an explicit API key. PostgreSQL, the migration client, the API and the worker run in containers. Make provides shortcuts. The optional demo uses OpenSSL inside its certificate initializer. The quick start uses host OpenSSL only to generate random secrets.
+The default stack requires Docker with Compose. PostgreSQL, the migration client, the API and the worker run in containers. Make provides shortcuts. The optional demo uses OpenSSL inside its certificate initializer. The quick start uses host OpenSSL only to generate random secrets.
 
 ```mermaid
 flowchart LR
@@ -22,7 +22,7 @@ docker compose ps -a
 curl -fsS http://127.0.0.1:8080/readyz
 ```
 
-Compose waits for PostgreSQL's healthcheck. The one-shot `migrate` service runs `psql` with error-stop against the read-only migrations directory. Relative SQL includes work from `/migrations/apply.psql`. The script takes a transaction-level PostgreSQL advisory lock and records versions 001–005 alongside their schema changes. Concurrent migration commands serialize. A failed migration rolls back and blocks application startup. Exit code zero from the migrator is expected.
+Compose waits for PostgreSQL's healthcheck. The one-shot `migrate` service runs `psql` with error-stop against the read-only migrations directory. Relative SQL includes work from `/migrations/apply.psql`. The script takes a transaction-level PostgreSQL advisory lock and records versions 001–006 alongside their schema changes. Concurrent migration commands serialize. A failed migration rolls back and blocks application startup. Exit code zero from the migrator is expected.
 
 API and worker each run a Go executable directly as PID 1. The API's container healthcheck calls its database-backed readiness endpoint using the binary's `ready` subcommand. The public `/healthz` checks liveness. The worker validates its database connection on startup, then claims jobs and reaps expired attempts. Worker process status, metrics and job progress provide ongoing worker diagnostics.
 
@@ -32,7 +32,7 @@ API and worker each run a Go executable directly as PID 1. The API's container h
 | --- | --- |
 | POSTGRES_USER, POSTGRES_DB, POSTGRES_PASSWORD | Local defaults are relay, relay, and relay_local. PostgreSQL initializes credentials on first use of the volume. Changing .env alone will not rotate an existing database password. |
 | POSTGRES_PORT, RELAY_API_PORT | Host loopback ports, default 5432 and 8080. API listens on 0.0.0.0:8080 inside its container. |
-| RELAY_API_KEY | Required by the API. An unset or blank value fails application startup. Migrations and worker operations can run independently of the API key. |
+| RELAY_API_KEY | Optional bearer credential for the migrated legacy application. New clients use database-issued keys. Migrations and worker operations can run independently of the API key. |
 | Database connection | Inside Compose the applications use postgres://db and PGUSER, PGDATABASE and PGPASSWORD. Host tools use the loopback host port. |
 | RELAY_MAX_ACTIVE_JOBS, RELAY_SCHEDULER_INTERVAL | API admission and scheduler settings; defaults 0 (unlimited) and 1s. |
 | RELAY_CONCURRENCY, RELAY_LEASE, RELAY_POLL_INTERVAL, RELAY_REAP_INTERVAL, RELAY_HANDLER_TIMEOUT | Per-worker execution settings; defaults 4, 30s, 250ms, 5s and 1m. Workers generate their own identity. |
@@ -106,6 +106,6 @@ The test copies tracked and non-ignored candidate files into a temporary workspa
 ## Troubleshooting
 
 - Check `docker compose ps -a` and `docker compose logs migrate` first. If migration failed, resolve the reported SQL or connectivity issue and rerun the migrator before starting the applications.
-- If the API exits at startup, verify the API key is set and the configured host port is free. If the API is running but unready, check the database credentials and `docker compose logs api db`.
+- If the API exits at startup, check credential configuration and whether the configured host port is free. If the API is running but unready, check the database credentials and `docker compose logs api db`.
 - If a worker stays idle, inspect the job's eligibility, state and worker logs. After a crash, allow time for lease expiration, recovery and retry backoff.
 - If a demo webhook fails, verify that the destination map and receiver share the signing key, the hostname is receiver, and the certificate initializer exited successfully. Avoid pasting private environment values into logs or issue reports.

@@ -62,7 +62,7 @@ def run(work):
         compose("up", "-d", "--wait")
         base = url()
         assert api("/readyz")["status"] == "ready"
-        assert sql("select count(*) from schema_migrations") == "5"
+        assert sql("select count(*) from schema_migrations") == "6"
         state(submit("demo.sleep", {}), "succeeded")
         failed = submit("demo.fail", {}, 2)
         state(failed, "dead")
@@ -111,6 +111,7 @@ def run(work):
             image = compose("images", "-q", service, capture=True).strip()
             subprocess.run(["docker", "image", "inspect", "--format",
                             service + " {{.Architecture}} {{.Size}} bytes", image], check=True)
+        subprocess.run(["python3", "examples/two_apps.py"], cwd=work, env=env, check=True)
         print("PASS: migrations, jobs, scheduling, webhook, scaling, crash recovery, graceful stop and persistence")
     finally:
         compose("down")

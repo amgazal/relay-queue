@@ -36,7 +36,7 @@ func fixture(t *testing.T) (*pgxpool.Pool, *Scheduler, Schedule) {
 	t.Helper()
 	p := testdb.Open(t)
 	s := New(p, 0)
-	v, err := s.Create(t.Context(), Input{"sample", "0 0 1 JAN *", "demo", json.RawMessage("{}")})
+	v, err := s.Create(t.Context(), Input{"default", "sample", "0 0 1 JAN *", "demo", json.RawMessage("{}")})
 	check(t, err)
 	return p, s, v
 }

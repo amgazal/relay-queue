@@ -31,4 +31,9 @@ SELECT NOT EXISTS (SELECT FROM schema_migrations WHERE version = 5) AS apply_v5 
     \ir 005_demo_events.sql
     INSERT INTO schema_migrations (version) VALUES (5);
 \endif
+SELECT NOT EXISTS (SELECT FROM schema_migrations WHERE version = 6) AS apply_v6 \gset
+\if :apply_v6
+    \ir 006_applications.sql
+    INSERT INTO schema_migrations(version) VALUES (6);
+\endif
 COMMIT;

@@ -16,6 +16,8 @@ flowchart LR
     Prom -->|optional scrape| W
 ```
 
+Application ownership is resolved on each API request and used in job, schedule and stats queries. Trusted workers claim by queue across applications. See [Application integration](APPLICATIONS.md) for the ownership model and upgrade procedure.
+
 ## Job lifecycle
 
 ```mermaid

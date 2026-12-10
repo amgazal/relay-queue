@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/amgazal/relay-queue/internal/application"
 	"log/slog"
 	"maps"
 	"strings"
@@ -133,7 +134,7 @@ func (w *Worker) execute(active context.Context, c queue.Claim) {
 		log.Warn("cannot confirm lease", "error_category", "lease")
 		return
 	}
-	run, cancel := context.WithTimeout(active, w.cfg.Timeout)
+	run, cancel := context.WithTimeout(application.WithID(active, c.Job.ApplicationID), w.cfg.Timeout)
 	defer cancel()
 	m := w.q.Metrics
 	timedOut := sync.OnceFunc(func() { m.Timeouts.Inc() })
