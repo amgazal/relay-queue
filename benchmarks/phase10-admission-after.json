@@ -1,0 +1,144 @@
+{
+  "jobs_per_trial": 1000,
+  "trials": [
+    {
+      "mode": "legacy",
+      "budget": 0,
+      "prefix": "profile-0",
+      "accepted": 1000,
+      "admissions_per_second": 1346.25,
+      "enqueue_ms": [
+        9.461,
+        19.469,
+        27.508
+      ],
+      "waiting_ms": [
+        81.84,
+        503.26535,
+        513.17922
+      ],
+      "e2e_ms": [
+        94.5455,
+        514.6850999999999,
+        526.31319
+      ],
+      "completions_per_second": 798.1756896437503
+    },
+    {
+      "mode": "issued",
+      "budget": 0,
+      "prefix": "profile-1",
+      "accepted": 1000,
+      "admissions_per_second": 1430.81,
+      "enqueue_ms": [
+        8.321,
+        22.337,
+        31.276
+      ],
+      "waiting_ms": [
+        74.31899999999999,
+        111.77505,
+        114.9181
+      ],
+      "e2e_ms": [
+        81.299,
+        118.64675,
+        121.58076
+      ],
+      "completions_per_second": 1310.569612870842
+    },
+    {
+      "mode": "budget",
+      "budget": 10000,
+      "prefix": "profile-2",
+      "accepted": 1000,
+      "admissions_per_second": 836.46,
+      "enqueue_ms": [
+        15.007,
+        34.453,
+        53.178
+      ],
+      "waiting_ms": [
+        8.7425,
+        25.0722,
+        39.845069999999936
+      ],
+      "e2e_ms": [
+        11.8445,
+        27.382149999999946,
+        44.19549999999996
+      ],
+      "completions_per_second": 835.1986102295126
+    },
+    {
+      "mode": "budget",
+      "budget": 10000,
+      "prefix": "profile-3",
+      "accepted": 1000,
+      "admissions_per_second": 779.64,
+      "enqueue_ms": [
+        16.045,
+        39.586,
+        58.808
+      ],
+      "waiting_ms": [
+        9.244499999999999,
+        29.048849999999998,
+        47.537859999999995
+      ],
+      "e2e_ms": [
+        11.922,
+        32.001799999999996,
+        50.396619999999984
+      ],
+      "completions_per_second": 778.241609777205
+    },
+    {
+      "mode": "issued",
+      "budget": 0,
+      "prefix": "profile-4",
+      "accepted": 1000,
+      "admissions_per_second": 1461.23,
+      "enqueue_ms": [
+        8.517,
+        17.703,
+        25.255
+      ],
+      "waiting_ms": [
+        27.7235,
+        48.34634999999999,
+        51.108729999999994
+      ],
+      "e2e_ms": [
+        37.4055,
+        54.044399999999996,
+        57.203070000000004
+      ],
+      "completions_per_second": 1394.6165013813677
+    },
+    {
+      "mode": "legacy",
+      "budget": 0,
+      "prefix": "profile-5",
+      "accepted": 1000,
+      "admissions_per_second": 1470.58,
+      "enqueue_ms": [
+        8.374,
+        17.992,
+        37.674
+      ],
+      "waiting_ms": [
+        66.838,
+        96.4039,
+        98.3167
+      ],
+      "e2e_ms": [
+        74.977,
+        102.4763,
+        105.10928
+      ],
+      "completions_per_second": 1373.1453955002025
+    }
+  ],
+  "plans": "Nested Loop  (cost=0.15..13.19 rows=1 width=16) (actual time=0.003..0.004 rows=0 loops=1)\n  Buffers: shared hit=1\n  ->  Seq Scan on application_keys k  (cost=0.00..1.01 rows=1 width=16) (actual time=0.003..0.003 rows=0 loops=1)\n        Filter: ((revoked_at IS NULL) AND (digest = '\\x0000000000000000000000000000000000000000000000000000000000000000'::bytea))\n        Rows Removed by Filter: 1\n        Buffers: shared hit=1\n  ->  Index Scan using applications_pkey on applications a  (cost=0.15..8.17 rows=1 width=16) (never executed)\n        Index Cond: (id = k.application_id)\n        Filter: (status = 'active'::text)\nPlanning:\n  Buffers: shared hit=109\nPlanning Time: 0.154 ms\nExecution Time: 0.012 ms\nAggregate  (cost=348.25..348.26 rows=1 width=8) (actual time=1.066..1.066 rows=1 loops=1)\n  Buffers: shared hit=199\n  InitPlan 1\n    ->  Seq Scan on applications  (cost=0.00..18.50 rows=3 width=16) (actual time=0.006..0.006 rows=1 loops=1)\n          Filter: (name = 'admission-profile'::text)\n          Rows Removed by Filter: 1\n          Buffers: shared hit=1\n  ->  Seq Scan on jobs  (cost=0.00..322.00 rows=3100 width=0) (actual time=0.013..0.915 rows=4100 loops=1)\n        Filter: ((application_id = (InitPlan 1).col1) AND (created_at >= (statement_timestamp() - '00:01:00'::interval)))\n        Rows Removed by Filter: 2100\n        Buffers: shared hit=199\nPlanning:\n  Buffers: shared hit=89\nPlanning Time: 0.177 ms\nExecution Time: 1.074 ms"
+}

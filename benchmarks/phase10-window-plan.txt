@@ -1,0 +1,20 @@
+Aggregate  (cost=4128.42..4128.43 rows=1 width=8) (actual time=18.321..18.322 rows=1 loops=1)
+  Buffers: shared hit=2043
+  ->  Seq Scan on jobs  (cost=0.00..4045.00 rows=33367 width=0) (actual time=18.294..18.311 rows=100 loops=1)
+        Filter: ((application_id = '8a692c56-1bd8-49be-9356-2495c8bd946e'::uuid) AND (created_at >= (clock_timestamp() - '00:01:00'::interval)))
+        Rows Removed by Filter: 100000
+        Buffers: shared hit=2043
+Planning:
+  Buffers: shared hit=84
+Planning Time: 0.734 ms
+Execution Time: 18.377 ms
+Aggregate  (cost=175.67..175.68 rows=1 width=8) (actual time=0.045..0.045 rows=1 loops=1)
+  Buffers: shared hit=64
+  ->  Index Only Scan using jobs_application_page on jobs  (cost=0.42..175.43 rows=97 width=0) (actual time=0.024..0.039 rows=100 loops=1)
+        Index Cond: ((application_id = '8a692c56-1bd8-49be-9356-2495c8bd946e'::uuid) AND (created_at >= (statement_timestamp() - '00:01:00'::interval)))
+        Heap Fetches: 100
+        Buffers: shared hit=64
+Planning:
+  Buffers: shared hit=5
+Planning Time: 0.104 ms
+Execution Time: 0.056 ms

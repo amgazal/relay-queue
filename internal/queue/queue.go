@@ -101,7 +101,9 @@ func (q *Queue) Submit(ctx context.Context, s Submission, delay int32, limit int
 			return err
 		}
 		var exceeded bool
-		err = tx.QueryRow(ctx, "SELECT count(*)>$2 FROM jobs WHERE application_id=$1 AND created_at>=clock_timestamp()-interval '1 minute'", application.ID(ctx), budget).Scan(&exceeded)
+		// This statement starts after the application lock is acquired. Its stable
+		// cutoff lets the ownership/time index exclude older retained jobs.
+		err = tx.QueryRow(ctx, "SELECT count(*)>$2 FROM jobs WHERE application_id=$1 AND created_at>=statement_timestamp()-interval '1 minute'", application.ID(ctx), budget).Scan(&exceeded)
 		if exceeded {
 			return ErrCapacity
 		}

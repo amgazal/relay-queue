@@ -89,3 +89,5 @@ Each application credential manages its own jobs and schedules. See [Application
 ## License
 
 License selection is pending.
+
+Resolve is the first application integration. Its ticket-creation transaction records an outbox event, its publisher submits to Relay, and its signed receiver commits a requester-visible notification. Resolve owns all ticket data. The local pilot and operator procedures live in Resolve's RELAY.md. See [Phase 10 measurements](docs/PHASE10.md) for the controlled crash comparisons and mixed-application workload.

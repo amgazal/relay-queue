@@ -1,0 +1,97 @@
+{
+  "jobs_per_burst": 1000,
+  "budget_per_app_per_minute": 10000,
+  "workers": 4,
+  "slots_per_worker": 4,
+  "alone": [
+    {
+      "prefix": "solo0",
+      "accepted": 1000,
+      "admissions_per_second": 682.63,
+      "enqueue_ms": [
+        17.612,
+        46.208,
+        80.356
+      ],
+      "waiting_ms": [
+        9.6905,
+        31.49535,
+        56.60605999999999
+      ],
+      "e2e_ms": [
+        13.184000000000001,
+        36.888149999999996,
+        63.680119999999945
+      ],
+      "completions_per_second": 681.8245351831688
+    },
+    {
+      "prefix": "solo1",
+      "accepted": 1000,
+      "admissions_per_second": 583.9,
+      "enqueue_ms": [
+        19.441,
+        63.666,
+        113.862
+      ],
+      "waiting_ms": [
+        9.5505,
+        43.21269999999999,
+        76.08982
+      ],
+      "e2e_ms": [
+        13.06,
+        48.962999999999994,
+        87.93093999999999
+      ],
+      "completions_per_second": 582.4050767085727
+    }
+  ],
+  "resource_sample": "relay-bench-6e66b2041dc0-api-1 40.80% 12.7MiB / 7.748GiB\nrelay-bench-6e66b2041dc0-db-1 213.67% 108MiB / 7.748GiB\nrelay-bench-6e66b2041dc0-worker-1 16.73% 11.38MiB / 7.748GiB\nrelay-bench-6e66b2041dc0-worker-2 16.56% 9.441MiB / 7.748GiB\nrelay-bench-6e66b2041dc0-worker-3 13.56% 10.4MiB / 7.748GiB\nrelay-bench-6e66b2041dc0-worker-4 12.60% 8.977MiB / 7.748GiB",
+  "shared": [
+    {
+      "prefix": "mixed0",
+      "accepted": 1000,
+      "admissions_per_second": 314.03,
+      "enqueue_ms": [
+        36.842,
+        85.39,
+        195.403
+      ],
+      "waiting_ms": [
+        9.216,
+        24.6059,
+        46.159659999999946
+      ],
+      "e2e_ms": [
+        14.158999999999999,
+        34.79235,
+        79.44577999999998
+      ],
+      "completions_per_second": 314.8575946328115
+    },
+    {
+      "prefix": "mixed1",
+      "accepted": 1000,
+      "admissions_per_second": 296.87,
+      "enqueue_ms": [
+        38.839,
+        100.125,
+        240.393
+      ],
+      "waiting_ms": [
+        11.507,
+        41.11309999999998,
+        93.24431
+      ],
+      "e2e_ms": [
+        15.989,
+        49.4367,
+        101.59207999999983
+      ],
+      "completions_per_second": 296.5403819795968
+    }
+  ],
+  "second_request_with_budget_one": 429,
+  "claim_plan": "Limit  (cost=0.28..2.35 rows=1 width=34) (actual time=0.014..0.015 rows=1 loops=1)\n  Buffers: shared hit=4\n  ->  LockRows  (cost=0.28..346.44 rows=167 width=34) (actual time=0.013..0.013 rows=1 loops=1)\n        Buffers: shared hit=4\n        ->  Index Scan using jobs_priority_idx on jobs  (cost=0.28..344.77 rows=167 width=34) (actual time=0.010..0.011 rows=1 loops=1)\n              Index Cond: (available_at <= statement_timestamp())\n              Filter: ((queue_name = ANY ('{default}'::text[])) AND (attempt_count < max_attempts) AND (state = 'queued'::text))\n              Buffers: shared hit=3\nPlanning:\n  Buffers: shared hit=124\nPlanning Time: 0.238 ms\nExecution Time: 0.026 ms"
+}

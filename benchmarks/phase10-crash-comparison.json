@@ -1,0 +1,334 @@
+[
+  {
+    "trial": 1,
+    "commit": "f9330b949d47e9f7bba88e33e0ad3e82c3a2b1b8",
+    "settings": {
+      "autovacuum": "on",
+      "effective_cache_size": "5242888kB",
+      "fsync": "on",
+      "max_connections": "100",
+      "max_wal_size": "1024MB",
+      "shared_buffers": "163848kB",
+      "synchronous_commit": "on",
+      "work_mem": "4096kB"
+    },
+    "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "go": "go version go1.27.4 linux/arm64",
+    "hardware": {
+      "architecture": "aarch64",
+      "docker_cpus": 8,
+      "docker_bytes": 8319770624,
+      "engine": "29.7.2",
+      "host": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+      "host_cpus": 8,
+      "host_bytes": 17179869184,
+      "cpu": "Apple M1"
+    },
+    "run": {
+      "matched": 10003,
+      "unexpected_ids": 0,
+      "accepted": 10003,
+      "ledger_sha256": "e7f7a2a02f9ccd38ff3d851bbc573f760e79f496daa2c9c6d99a52f5844b8069",
+      "succeeded": 10002,
+      "dead": 1,
+      "attempts": 10017,
+      "extra_attempts": 14,
+      "expired": 14,
+      "overlapping_attempts": 0,
+      "invalid_history": 0,
+      "graceful_history": [
+        "succeeded"
+      ],
+      "webhook_history": [
+        "expired",
+        "succeeded"
+      ],
+      "accepted_deliveries": 2,
+      "receiver_effects": 1,
+      "mode": "chaos",
+      "replicas": 4,
+      "repeat": 1,
+      "expected": 10003,
+      "load_jobs": 10000,
+      "errors": 0,
+      "replays": 1000,
+      "elapsed_s": 14.62,
+      "deadline_s": 300,
+      "http_requests": 11000,
+      "http_span_s": 2.392,
+      "request_rps": 4599.22,
+      "admitted_rps": 4181.11,
+      "enqueue_ms": [
+        3.047,
+        5.587,
+        9.005
+      ],
+      "e2e_ms": [
+        6947.726,
+        7374.764,
+        7383.298
+      ],
+      "completion_rps": 533.98,
+      "drain_s": 11.741,
+      "samples": [],
+      "resources": [
+        {
+          "Name": "relay-bench-a31678ae4f82-db-1",
+          "CPUPerc": "130.86%",
+          "MemUsage": "46.68MiB / 7.748GiB"
+        }
+      ],
+      "warmup_s": 1.093,
+      "http_rejections": 0
+    }
+  },
+  {
+    "trial": 1,
+    "commit": "f79216b36dc62996957ae0c34ce4d954ca3d2721",
+    "settings": {
+      "autovacuum": "on",
+      "effective_cache_size": "5242888kB",
+      "fsync": "on",
+      "max_connections": "100",
+      "max_wal_size": "1024MB",
+      "shared_buffers": "163848kB",
+      "synchronous_commit": "on",
+      "work_mem": "4096kB"
+    },
+    "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "go": "go version go1.27.4 linux/arm64",
+    "hardware": {
+      "architecture": "aarch64",
+      "docker_cpus": 8,
+      "docker_bytes": 8319770624,
+      "engine": "29.7.2",
+      "host": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+      "host_cpus": 8,
+      "host_bytes": 17179869184,
+      "cpu": "Apple M1"
+    },
+    "run": {
+      "matched": 10003,
+      "unexpected_ids": 0,
+      "accepted": 10003,
+      "ledger_sha256": "cf1da92fe134f4026851d5a455f134b6476d86d05e27dcecd6c62e47687870e5",
+      "succeeded": 10002,
+      "dead": 1,
+      "attempts": 10018,
+      "extra_attempts": 15,
+      "expired": 15,
+      "overlapping_attempts": 0,
+      "invalid_history": 0,
+      "graceful_history": [
+        "succeeded"
+      ],
+      "webhook_history": [
+        "expired",
+        "succeeded"
+      ],
+      "accepted_deliveries": 2,
+      "receiver_effects": 1,
+      "mode": "chaos",
+      "replicas": 4,
+      "repeat": 1,
+      "expected": 10003,
+      "load_jobs": 10000,
+      "errors": 0,
+      "replays": 1000,
+      "elapsed_s": 16.245,
+      "deadline_s": 300,
+      "http_requests": 11000,
+      "http_span_s": 3.299,
+      "request_rps": 3334.39,
+      "admitted_rps": 3031.26,
+      "enqueue_ms": [
+        3.961,
+        8.568,
+        19.001
+      ],
+      "e2e_ms": [
+        11048.218,
+        12578.767,
+        12613.573
+      ],
+      "completion_rps": 487.41,
+      "drain_s": 12.619,
+      "samples": [],
+      "resources": [
+        {
+          "Name": "relay-bench-b42b69d37a8e-db-1",
+          "CPUPerc": "124.84%",
+          "MemUsage": "45.66MiB / 7.748GiB"
+        }
+      ],
+      "warmup_s": 0.808,
+      "http_rejections": 0
+    }
+  },
+  {
+    "trial": 2,
+    "commit": "f9330b949d47e9f7bba88e33e0ad3e82c3a2b1b8",
+    "settings": {
+      "autovacuum": "on",
+      "effective_cache_size": "5242888kB",
+      "fsync": "on",
+      "max_connections": "100",
+      "max_wal_size": "1024MB",
+      "shared_buffers": "163848kB",
+      "synchronous_commit": "on",
+      "work_mem": "4096kB"
+    },
+    "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "go": "go version go1.27.4 linux/arm64",
+    "hardware": {
+      "architecture": "aarch64",
+      "docker_cpus": 8,
+      "docker_bytes": 8319770624,
+      "engine": "29.7.2",
+      "host": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+      "host_cpus": 8,
+      "host_bytes": 17179869184,
+      "cpu": "Apple M1"
+    },
+    "run": {
+      "matched": 10003,
+      "unexpected_ids": 0,
+      "accepted": 10003,
+      "ledger_sha256": "151cc47a23a7963b09e416e51de6669d6b0eabfad8dda25176bab0a3909a8def",
+      "succeeded": 10002,
+      "dead": 1,
+      "attempts": 10016,
+      "extra_attempts": 13,
+      "expired": 13,
+      "overlapping_attempts": 0,
+      "invalid_history": 0,
+      "graceful_history": [
+        "succeeded"
+      ],
+      "webhook_history": [
+        "expired",
+        "succeeded"
+      ],
+      "accepted_deliveries": 2,
+      "receiver_effects": 1,
+      "mode": "chaos",
+      "replicas": 4,
+      "repeat": 1,
+      "expected": 10003,
+      "load_jobs": 10000,
+      "errors": 0,
+      "replays": 1000,
+      "elapsed_s": 14.711,
+      "deadline_s": 300,
+      "http_requests": 11000,
+      "http_span_s": 2.416,
+      "request_rps": 4553.17,
+      "admitted_rps": 4139.24,
+      "enqueue_ms": [
+        3.008,
+        5.714,
+        9.941
+      ],
+      "e2e_ms": [
+        7255.455,
+        8118.705,
+        8164.47
+      ],
+      "completion_rps": 529.76,
+      "drain_s": 11.835,
+      "samples": [],
+      "resources": [
+        {
+          "Name": "relay-bench-67cc7c255f9b-db-1",
+          "CPUPerc": "127.22%",
+          "MemUsage": "43.79MiB / 7.748GiB"
+        }
+      ],
+      "warmup_s": 0.755,
+      "http_rejections": 0
+    }
+  },
+  {
+    "trial": 2,
+    "commit": "f79216b36dc62996957ae0c34ce4d954ca3d2721",
+    "settings": {
+      "autovacuum": "on",
+      "effective_cache_size": "5242888kB",
+      "fsync": "on",
+      "max_connections": "100",
+      "max_wal_size": "1024MB",
+      "shared_buffers": "163848kB",
+      "synchronous_commit": "on",
+      "work_mem": "4096kB"
+    },
+    "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "go": "go version go1.27.4 linux/arm64",
+    "hardware": {
+      "architecture": "aarch64",
+      "docker_cpus": 8,
+      "docker_bytes": 8319770624,
+      "engine": "29.7.2",
+      "host": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+      "host_cpus": 8,
+      "host_bytes": 17179869184,
+      "cpu": "Apple M1"
+    },
+    "run": {
+      "matched": 10003,
+      "unexpected_ids": 0,
+      "accepted": 10003,
+      "ledger_sha256": "610f6b1961adc7f279a94ab75f560a961ec726e5c72e3242bd1fb9fca3b58ae1",
+      "succeeded": 10002,
+      "dead": 1,
+      "attempts": 10019,
+      "extra_attempts": 16,
+      "expired": 16,
+      "overlapping_attempts": 0,
+      "invalid_history": 0,
+      "graceful_history": [
+        "succeeded"
+      ],
+      "webhook_history": [
+        "expired",
+        "succeeded"
+      ],
+      "accepted_deliveries": 2,
+      "receiver_effects": 1,
+      "mode": "chaos",
+      "replicas": 4,
+      "repeat": 1,
+      "expected": 10003,
+      "load_jobs": 10000,
+      "errors": 0,
+      "replays": 1000,
+      "elapsed_s": 18.015,
+      "deadline_s": 300,
+      "http_requests": 11000,
+      "http_span_s": 3.635,
+      "request_rps": 3026.28,
+      "admitted_rps": 2751.16,
+      "enqueue_ms": [
+        4.229,
+        10.072,
+        20.517
+      ],
+      "e2e_ms": [
+        12615.72,
+        13742.995,
+        13847.074
+      ],
+      "completion_rps": 451.43,
+      "drain_s": 13.866,
+      "samples": [],
+      "resources": [
+        {
+          "Name": "relay-bench-669a5be57308-db-1",
+          "CPUPerc": "145.79%",
+          "MemUsage": "46.24MiB / 7.748GiB"
+        }
+      ],
+      "warmup_s": 0.874,
+      "http_rejections": 0
+    }
+  }
+]
