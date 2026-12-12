@@ -5,13 +5,34 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// Secret permits file-backed container secrets without putting values in process arguments.
+func Secret(name string) (string, error) {
+	value, defined := os.LookupEnv(name)
+	path, fromFile := os.LookupEnv(name + "_FILE")
+	if !fromFile {
+		return value, nil
+	}
+	if defined || path == "" {
+		return "", errors.New("invalid secret source for " + name)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || len(strings.TrimSpace(string(data))) == 0 {
+		return "", errors.New("cannot load " + name)
+	}
+	return strings.TrimRight(string(data), "\r\n"), nil
+}
+
 func config() (*pgxpool.Config, error) {
-	raw := os.Getenv("RELAY_DATABASE_URL")
+	raw, err := Secret("RELAY_DATABASE_URL")
+	if err != nil {
+		return nil, err
+	}
 	if raw == "" {
 		return nil, errors.New("RELAY_DATABASE_URL is required")
 	}

@@ -41,6 +41,8 @@ Queue names describe workload classes shared across applications. PostgreSQL own
 
 Direct submissions have a PostgreSQL-enforced per-application budget of 1,200 new jobs per rolling minute. Within the admission transaction, Relay locks the application row and checks recently created jobs before commit. Replaying an existing key consumes no admission. Operators can change applications.submissions_per_minute with SQL. Zero disables this check, the default for migrated clients. Scheduled occurrences count toward recent depth but dispatch and manual retries bypass the submission-rate check. Configure RELAY_MAX_ACTIVE_JOBS for a global queued-plus-running bound. HTTP 429 indicates capacity pressure. Retry with backoff and the same idempotency key. Queue selection and priority alone provide no per-application execution fairness. Keep untrusted clients behind gateway request limits as well.
 
+The same positive submissions_per_minute value also sets two separate schedule ceilings per application. Relay checks the number currently enabled and the number created in the previous minute, including subsequently disabled rows. At either ceiling POST /v1/schedules returns 429. Zero leaves both limits disabled. The application row lock serializes concurrent creations. This limits the number of new recurring sources without changing dispatch of existing schedules.
+
 ## Webhook destinations
 
 Set RELAY_WEBHOOK_DESTINATIONS on trusted workers to a JSON object. Use an entry such as the following, substituting the issued application UUID and an independently generated secret of at least 32 bytes.

@@ -15,6 +15,7 @@ type Metrics struct {
 	WebhookDuration                                                                       prometheus.Histogram
 	SignatureFailures                                                                     prometheus.Counter
 	Registry                                                                              *prometheus.Registry
+	Exhausted                                                                             prometheus.Counter
 	Submitted, Conflicts, Attempts, Completed, Failed, RenewFailures, Recovered, Timeouts prometheus.Counter
 	Dispatched, DispatchFailures, Skipped                                                 prometheus.Counter
 	Retries, Requests                                                                     *prometheus.CounterVec
@@ -40,6 +41,7 @@ func New(pool *pgxpool.Pool) *Metrics {
 		WebhookResults:    prometheus.NewCounterVec(prometheus.CounterOpts{Name: "relay_webhook_deliveries_total", Help: "Completed handler invocations by delivery result."}, []string{"outcome"}),
 		WebhookDuration:   histogram("webhook_delivery_duration_seconds", "Duration of webhook delivery invocations."),
 		SignatureFailures: counter("webhook_signature_failures_total", "Rejected receiver authentication checks."),
+		Exhausted:         counter("retry_exhaustions_total", "Retryable failures and expired leases that exhausted the attempt budget."),
 		Submitted:         counter("jobs_submitted_total", "Newly committed job records."),
 		Conflicts:         counter("submission_conflicts_total", "Conflicting submissions using an existing key."),
 		Attempts:          counter("execution_attempts_total", "Handler dispatches started."),
@@ -80,24 +82,32 @@ func (m *Metrics) ObservePool(pool *pgxpool.Pool) {
 type snapshot struct{ pool *pgxpool.Pool }
 
 var (
+	storage   = prometheus.NewDesc("relay_database_bytes", "Size of the current PostgreSQL database, including indexes.", nil, nil)
 	depth     = prometheus.NewDesc("relay_queue_depth", "Database-wide job count by state.", []string{"state"}, nil)
 	oldest    = prometheus.NewDesc("relay_oldest_eligible_age_seconds", "Seconds since the oldest currently eligible job became eligible, or zero.", nil, nil)
 	available = prometheus.NewDesc("relay_queue_snapshot_up", "One if the database snapshot was available.", nil, nil)
 )
 
-func (s *snapshot) Describe(ch chan<- *prometheus.Desc) { ch <- depth; ch <- oldest; ch <- available }
+func (s *snapshot) Describe(ch chan<- *prometheus.Desc) {
+	ch <- depth
+	ch <- oldest
+	ch <- available
+	ch <- storage
+}
 func (s *snapshot) Collect(ch chan<- prometheus.Metric) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	var counts [5]int64
 	var age float64
+	var size int64
 	err := s.pool.QueryRow(ctx, `SELECT count(*) FILTER(WHERE state='queued'),count(*) FILTER(WHERE state='running'),count(*) FILTER(WHERE state='succeeded'),count(*) FILTER(WHERE state='dead'),count(*) FILTER(WHERE state='cancelled'),
- coalesce(extract(epoch FROM now()-min(available_at) FILTER(WHERE state='queued' AND available_at<=now())),0)::float8 FROM jobs`).Scan(&counts[0], &counts[1], &counts[2], &counts[3], &counts[4], &age)
+ coalesce(extract(epoch FROM now()-min(available_at) FILTER(WHERE state='queued' AND available_at<=now())),0)::float8,pg_database_size(current_database()) FROM jobs`).Scan(&counts[0], &counts[1], &counts[2], &counts[3], &counts[4], &age, &size)
 	if err != nil {
 		ch <- prometheus.MustNewConstMetric(available, prometheus.GaugeValue, 0)
 		return
 	}
 	ch <- prometheus.MustNewConstMetric(available, prometheus.GaugeValue, 1)
+	ch <- prometheus.MustNewConstMetric(storage, prometheus.GaugeValue, float64(size))
 	for i, state := range []string{"queued", "running", "succeeded", "dead", "cancelled"} {
 		ch <- prometheus.MustNewConstMetric(depth, prometheus.GaugeValue, float64(counts[i]), state)
 	}

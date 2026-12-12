@@ -259,6 +259,8 @@ func (q *Queue) fail(ctx context.Context, o Ownership, message string, allowRetr
 		q.Metrics.Failed.Inc()
 		if retry {
 			q.Metrics.Retries.WithLabelValues("failure").Inc()
+		} else if allowRetry {
+			q.Metrics.Exhausted.Inc()
 		}
 	}
 	return err
@@ -332,6 +334,7 @@ func (q *Queue) ReapExpired(ctx context.Context, limit int) (int, error) {
 		return 0, err
 	}
 	q.Metrics.Recovered.Add(float64(count))
+	q.Metrics.Exhausted.Add(float64(count - retries))
 	if retries > 0 {
 		q.Metrics.Retries.WithLabelValues("expired").Add(float64(retries))
 	}

@@ -18,6 +18,24 @@ import (
 	"github.com/amgazal/relay-queue/internal/scheduler"
 )
 
+func policy() (api.Policy, error) {
+	var p api.Policy
+	var err error
+	if v, ok := os.LookupEnv("RELAY_MAX_IN_FLIGHT"); ok {
+		p.MaxInFlight, err = strconv.Atoi(v)
+		if err != nil || p.MaxInFlight < 1 {
+			return p, errors.New("invalid RELAY_MAX_IN_FLIGHT")
+		}
+	}
+	if v, ok := os.LookupEnv("RELAY_WEBHOOKS_ONLY"); ok {
+		p.WebhooksOnly, err = strconv.ParseBool(v)
+		if err != nil {
+			return p, errors.New("invalid RELAY_WEBHOOKS_ONLY")
+		}
+	}
+	return p, nil
+}
+
 func run(ctx context.Context, log *slog.Logger) error {
 	pool, err := database.Open(ctx)
 	if err != nil {
@@ -35,7 +53,11 @@ func run(ctx context.Context, log *slog.Logger) error {
 		}
 	}
 	m := metrics.New(pool)
-	handler, err := api.WithMetrics(pool, os.Getenv("RELAY_API_KEY"), limit, log.With("component", "api"), m)
+	p, err := policy()
+	if err != nil {
+		return err
+	}
+	handler, err := api.WithPolicy(pool, os.Getenv("RELAY_API_KEY"), limit, log.With("component", "api"), m, p)
 	if err != nil {
 		return fmt.Errorf("check RELAY_API_KEY: %w", err)
 	}
@@ -86,6 +108,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 	return nil
 }
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "hosted" && os.Getenv("RELAY_ENV") != "production" {
+		slog.Error("hosted image requires production configuration")
+		os.Exit(1)
+	}
 	if len(os.Args) == 2 && os.Args[1] == "ready" {
 		client := http.Client{Timeout: 2 * time.Second}
 		resp, err := client.Get("http://127.0.0.1:8080/readyz")

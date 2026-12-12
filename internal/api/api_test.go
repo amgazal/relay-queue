@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/amgazal/relay-queue/internal/metrics"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -412,4 +414,46 @@ func TestApplicationBoundaries(t *testing.T) {
 		t.Fatal("retained idempotency key returned a different job")
 	}
 	call("second", "POST", "/v1/jobs", strings.Replace(body, "one", "later", 1), 201)
+}
+
+func TestHostedPolicy(t *testing.T) {
+	p := testdb.Open(t)
+	h, err := WithPolicy(p, credential, 100, slog.New(slog.DiscardHandler), metrics.New(nil), Policy{1, true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(method, path, body string) int {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+credential)
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, req)
+		return res.Code
+	}
+	if run("POST", "/v1/jobs", `{"type":"demo.wait","payload":{}}`) != 400 || run("POST", "/v1/schedules", `{"type":"demo.sleep","name":"x","cron":"* * * * *","payload":{}}`) != 400 {
+		t.Fatal("accepted demo workload")
+	}
+	if run("POST", "/v1/jobs", `{"type":"webhook.deliver","payload":{}}`) != 201 {
+		t.Fatal("rejected hook")
+	}
+	if run("GET", "/metrics", "") != 404 {
+		t.Fatal("public metrics")
+	}
+	// Simulate a slow body after authentication.
+	reader, writer := io.Pipe()
+	defer writer.Close()
+	req := httptest.NewRequest("POST", "/v1/jobs", reader)
+	req.Header.Set("Authorization", "Bearer "+credential)
+	done := make(chan struct{})
+	go func() { defer close(done); defer reader.Close(); h.ServeHTTP(httptest.NewRecorder(), req) }()
+	if _, err := writer.Write([]byte("{")); err != nil {
+		t.Fatal(err)
+	}
+	if run("GET", "/v1/jobs", "") != 503 || run("GET", "/healthz", "") != 200 {
+		t.Fatal("saturation policy")
+	}
+	writer.Close()
+	<-done
+	if run("GET", "/v1/jobs", "") != 200 {
+		t.Fatal("slot leak")
+	}
 }

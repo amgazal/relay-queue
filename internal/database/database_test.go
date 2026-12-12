@@ -1,6 +1,7 @@
 package database
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -52,5 +53,23 @@ func TestReady(t *testing.T) {
 		if Ready(ctx, p) {
 			t.Fatal("accepted incompatible schema", sql)
 		}
+	}
+}
+
+func TestSecretFile(t *testing.T) {
+	path := t.TempDir() + "/secret"
+	t.Setenv("TEST_RELAY_CANARY_FILE", path)
+	if _, err := Secret("TEST_RELAY_CANARY"); err == nil {
+		t.Fatal("missing file accepted")
+	}
+	if err := os.WriteFile(path, []byte("canary\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if value, err := Secret("TEST_RELAY_CANARY"); err != nil || value != "canary" {
+		t.Fatal("wrong file data")
+	}
+	t.Setenv("TEST_RELAY_CANARY", "canary")
+	if _, err := Secret("TEST_RELAY_CANARY"); err == nil || strings.Contains(err.Error(), "canary") {
+		t.Fatal("ambiguous secret or disclosure")
 	}
 }

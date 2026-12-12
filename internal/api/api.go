@@ -30,7 +30,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// Policy controls the public surface independently of worker registration.
+type Policy struct {
+	MaxInFlight  int
+	WebhooksOnly bool
+}
+
 type server struct {
+	policy    Policy
 	q         *queue.Queue
 	pool      *pgxpool.Pool
 	limit     int
@@ -79,10 +86,14 @@ func New(pool *pgxpool.Pool, key string, limit int, log *slog.Logger) (http.Hand
 	return WithMetrics(pool, key, limit, log, metrics.New(nil))
 }
 func WithMetrics(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *metrics.Metrics) (http.Handler, error) {
-	if pool == nil || log == nil || limit < 0 || strings.ContainsAny(key, " \r\n\t") {
+	return WithPolicy(pool, key, limit, log, m, Policy{})
+}
+func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *metrics.Metrics, policy Policy) (http.Handler, error) {
+	if policy.MaxInFlight < 0 || pool == nil || log == nil || limit < 0 || strings.ContainsAny(key, " \r\n\t") {
 		return nil, errors.New("invalid API configuration")
 	}
-	s := server{queue.WithMetrics(pool, m), pool, limit, scheduler.WithMetrics(pool, limit, m)}
+	slots := make(chan struct{}, policy.MaxInFlight)
+	s := server{policy, queue.WithMetrics(pool, m), pool, limit, scheduler.WithMetrics(pool, limit, m)}
 	digest := sha256.Sum256([]byte(key))
 	mux := http.NewServeMux()
 	routes := make(map[string]bool)
@@ -137,6 +148,18 @@ func WithMetrics(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m 
 			}
 			log.Log(r.Context(), level, "request", "request_id", id, "route", route, "status", w.status, "duration", time.Since(start))
 		}()
+		// Bound concurrent authentication, body buffering and database work.
+		// Keep the cheap liveness probe available during overload.
+		if cap(slots) > 0 && r.URL.Path != "/healthz" {
+			select {
+			case slots <- struct{}{}:
+				defer func() { <-slots }()
+			default:
+				w.Header().Set("Retry-After", "1")
+				problem(w, 503, "UNAVAILABLE", "Service temporarily unavailable.")
+				return
+			}
+		}
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 		defer cancel()
 		if r.URL.Path == "/v1" || strings.HasPrefix(r.URL.Path, "/v1/") {
@@ -179,7 +202,10 @@ type submission struct {
 	Key      *string
 }
 
-func allowedKind(ctx context.Context, kind string) bool {
+func (s server) allowedKind(ctx context.Context, kind string) bool {
+	if s.policy.WebhooksOnly {
+		return kind == "webhook.deliver"
+	}
 	if application.ID(ctx) == application.Legacy {
 		return true
 	}
@@ -234,7 +260,7 @@ func (s server) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input, ok := decode(data)
-	if !ok || !allowedKind(r.Context(), input.Type) {
+	if !ok || !s.allowedKind(r.Context(), input.Type) {
 		bad(w, "Invalid job submission.")
 		return
 	}
@@ -365,7 +391,7 @@ func (s server) createSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := scheduler.Input{Queue: "default"}
-	if !decodeFields(data, map[string]any{"queue": &in.Queue, "name": &in.Name, "cron": &in.Cron, "type": &in.Kind, "payload": &in.Payload}) || !queue.ValidRoute(in.Queue) || !allowedKind(r.Context(), in.Kind) {
+	if !decodeFields(data, map[string]any{"queue": &in.Queue, "name": &in.Name, "cron": &in.Cron, "type": &in.Kind, "payload": &in.Payload}) || !queue.ValidRoute(in.Queue) || !s.allowedKind(r.Context(), in.Kind) {
 		bad(w, "Invalid schedule submission.")
 		return
 	}

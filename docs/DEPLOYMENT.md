@@ -1,6 +1,6 @@
 # Running Relay with Docker
 
-For independent hosting, see the [production settings, grants and verification procedure](PHASE12.md). The default stack requires Docker with Compose. PostgreSQL, the migration client, the API and the worker run in containers. Make provides shortcuts. The optional demo uses OpenSSL inside its certificate initializer. The quick start uses host OpenSSL only to generate random secrets.
+For independent hosting use the [staging release runbook](../ops/staging/README.md) and [production settings and grants](PHASE12.md). The default local stack requires Docker with Compose. PostgreSQL, the migration client, the API and the worker run in containers. Make provides shortcuts. The optional demo uses OpenSSL inside its certificate initializer. The quick start uses host OpenSSL only to generate random secrets.
 
 ```mermaid
 flowchart LR

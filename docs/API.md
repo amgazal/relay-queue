@@ -74,7 +74,7 @@ Errors use the following envelope:
 | 404 | Job or endpoint absent |
 | 409 | Idempotency conflict or invalid transition |
 | 413 | Submission body exceeds 1 MiB |
-| 429 | Active-job admission limit reached |
+| 429 | Job or schedule admission limit reached (`QUEUE_FULL`) |
 | 500 | Unexpected internal failure |
 | 503 | Database unavailable or operation timed out |
 
@@ -83,6 +83,8 @@ An interrupted response can leave a client uncertain whether a submission commit
 ## Recurring schedules
 
 All four schedule endpoints require the same bearer credential as jobs. Schedule timestamps are PostgreSQL instants. Cron matching uses UTC.
+
+A positive application budget limits both enabled schedules and schedules created in the preceding minute. Disabling a schedule frees an enabled slot immediately. Its creation still counts for a minute. These counts are separate from job admission. See [application budgets](APPLICATIONS.md). A webhook-only deployment accepts only `webhook.deliver` for new jobs and schedules. API saturation can return 503 with Retry-After before authentication. Back off and preserve the original job key. Resolve uncertain schedule creation by checking existing schedules before resubmitting.
 
 | Method and path | Result |
 | --- | --- |

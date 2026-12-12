@@ -243,3 +243,25 @@ func TestRecovery(t *testing.T) {
 		t.Fatal(history)
 	}
 }
+
+// A negative control for future retention work. This uses a fresh test schema.
+func TestLostSubmissionIdentity(t *testing.T) {
+	q := database(t)
+	key := "durable-event"
+	request := Submission{Kind: "demo.noop", Payload: []byte("{}"), IdempotencyKey: &key}
+	first := submit(t, q, request)
+	claims, err := q.Claim(t.Context(), "recovery-test", 1, time.Minute)
+	check(t, err)
+	if len(claims) != 1 {
+		t.Fatal(claims)
+	}
+	check(t, q.Complete(t.Context(), claims[0].Ownership))
+	if submit(t, q, request).ID != first.ID {
+		t.Fatal("retained replay changed identity")
+	}
+	_, err = q.pool.Exec(t.Context(), "UPDATE jobs SET idempotency_key=NULL WHERE id=$1", first.ID)
+	check(t, err)
+	if submit(t, q, request).ID == first.ID {
+		t.Fatal("expected a new job without the key")
+	}
+}

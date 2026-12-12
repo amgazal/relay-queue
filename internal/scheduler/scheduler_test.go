@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/amgazal/relay-queue/internal/application"
 	"github.com/amgazal/relay-queue/internal/queue"
 	"github.com/amgazal/relay-queue/internal/testdb"
 	"github.com/amgazal/relay-queue/internal/worker"
@@ -177,4 +178,40 @@ func TestSkippedMetricsCount(t *testing.T) {
 			t.Fatal(expr, got, want)
 		}
 	}
+}
+
+func TestScheduleAdmission(t *testing.T) {
+	p, s, first := fixture(t)
+	ctx := t.Context()
+	_, err := p.Exec(ctx, "UPDATE applications SET submissions_per_minute=2")
+	check(t, err)
+	// Only one of these concurrent creates fits alongside the first schedule.
+	done := make(chan error, 6)
+	for range cap(done) {
+		go func() { _, err := s.Create(ctx, first.Input); done <- err }()
+	}
+	accepted := 0
+	for range cap(done) {
+		if err := <-done; err == nil {
+			accepted++
+		} else if err != queue.ErrCapacity {
+			t.Fatal(err)
+		}
+	}
+	if accepted != 1 {
+		t.Fatalf("accepted %d concurrent schedules, want 1", accepted)
+	}
+	_, err = s.Disable(ctx, first.ID)
+	check(t, err)
+	if _, err := s.Create(ctx, first.Input); err != queue.ErrCapacity {
+		t.Fatal("disable bypassed rolling limit", err)
+	}
+	_, err = p.Exec(ctx, "UPDATE schedules SET created_at=now()-interval '10 minutes'")
+	check(t, err)
+	_, err = s.Create(ctx, first.Input)
+	check(t, err)
+	var owner string
+	check(t, p.QueryRow(ctx, "INSERT INTO applications(name) VALUES ('other') RETURNING id::text").Scan(&owner))
+	_, err = s.Create(application.WithID(ctx, owner), first.Input)
+	check(t, err)
 }

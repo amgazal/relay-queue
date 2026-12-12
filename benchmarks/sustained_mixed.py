@@ -50,7 +50,7 @@ def traffic(client, name, route, hz, seconds, start):
                     enqueue_ms=[percentile([r[2] for r in results if r[0] in (200,201)],p) for p in (.5,.95,.99)])
 
 
-def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,rolling=False):
+def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,rolling=False,rehearsal=False):
     clients=[tenant(lab,name+str(i),budget) for i,budget in enumerate(budgets)]
     schedules=[]
     for c,route in zip(clients,routes):
@@ -63,6 +63,7 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
         dead=lab.api("demo.fail","control-dead",maximum=2)
         event=str(uuid.uuid4())
         webhook=lab.api("webhook.deliver","control-hook",dict(destination="demo",event_id=event,event_type="test",data={}))
+    extended=rehearsal or seconds>=1800
     samples=[]
     worker_urls=lab.urls(2)[1:]
     start=time.monotonic()+1
@@ -70,7 +71,17 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
         futures=[pool.submit(traffic,c,name+str(i),routes[i],rates[i],seconds,start) for i,c in enumerate(clients)]
         restarted=False
         while time.monotonic()<start+seconds:
-            if faults and not controls and time.monotonic()>=start+seconds/3:
+            if rehearsal and "pause_to_ready_s" not in controls and time.monotonic()>=start+seconds*.75:
+                began=time.monotonic()
+                lab.dc("pause","api")
+                try:
+                    time.sleep(2)
+                finally:
+                    lab.dc("unpause","api")
+                with urllib.request.urlopen(lab.base+"/readyz",timeout=5) as response:
+                    assert response.status==200
+                controls["pause_to_ready_s"]=time.monotonic()-began
+            if faults and 'disconnected' not in controls and time.monotonic()>=start+seconds/3:
                 began=time.monotonic()
                 controls["disconnected"]=int(lab.sql("""with targets as materialized (select pid from pg_stat_activity
                     where datname=current_database() and backend_type='client backend'
@@ -84,6 +95,15 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
                         return False
                 lab.wait(ready,15)
                 controls["disconnect_to_ready_s"]=time.monotonic()-began
+            if extended and faults and 'crash_seconds' not in controls and time.monotonic()>=start+seconds/4:
+                began=time.monotonic()
+                probe=lab.api("demo.wait","crash-probe",{"duration":"4s"})
+                lab.wait(lambda: lab.history(probe)==["running"],10)
+                lab.dc("kill","-s","SIGKILL","worker")
+                lab.dc("up","-d","--wait","--scale","worker=2","worker")
+                worker_urls=lab.urls(2)[1:]
+                lab.wait(lambda: lab.history(probe)==["expired","succeeded"],60)
+                controls["crash_seconds"]=time.monotonic()-began
             if recover and not restarted and time.monotonic()>=start+seconds/2:
                 if rolling:
                     replicas=lab.dc("ps","-q","worker").splitlines()
@@ -108,6 +128,9 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
                 restarted=True
             samples.append(json.loads(lab.sql(f"""select json_build_object('db_epoch',extract(epoch from clock_timestamp()),'locks',
                 (select count(*) from pg_stat_activity where wait_event_type='Lock'),
+                'connections',(select count(*) from pg_stat_activity where datname=current_database()),
+                'jobs_bytes',pg_total_relation_size('jobs'),
+                'attempts_bytes',pg_total_relation_size('job_attempts'),
                 'tenants',(select json_object_agg(a.name,json_build_object('oldest_outstanding_s',
                 coalesce(extract(epoch from now()-j.oldest),0),'running',j.running,'done',j.done))
                 from applications a cross join lateral(select min(created_at) filter(where state in ('queued','running')) oldest,
@@ -132,7 +155,13 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
                             active+=float(line.split()[1])
             samples[-1]["active_handlers"]=active
             samples[-1]["elapsed_seconds"]=round(time.monotonic()-start,2)
-            time.sleep(3)
+            if extended:
+                ids=lab.dc("ps","-q","api","worker","db").splitlines()
+                assert len(ids)==4
+                rows=command(["docker","stats","--no-stream","--format","{{json .}}",*ids])
+                samples[-1]["cpu_memory"]=[{k:v for k,v in json.loads(line).items()
+                    if k in ("Name","Service","CPUPerc","MemUsage","CPU","Memory","MemPerc")} for line in rows.splitlines()]
+            time.sleep(15 if seconds>=1800 else 3)
         submissions=[f.result() for f in futures]
     for c,s in zip(clients,schedules):
         assert request(c,"schedules/"+s,method="DELETE")[0]==200
@@ -158,6 +187,11 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
         assert controls["webhook"]==["failed","succeeded"]
         assert lab.sql(f"select state from jobs where id='{dead}'")=="dead"
         assert lab.sql(f"select count(*) from demo_received_events where event_id='{event}'")=="1"
+    controls["rows"]=json.loads(lab.sql("""select json_build_object(
+        'jobs',count(*),'attempts',(select count(*) from job_attempts),
+        'scheduled',count(*) filter(where schedule_id is not null),
+        'jobs_bytes',pg_total_relation_size('jobs'),'attempts_bytes',pg_total_relation_size('job_attempts'))
+        from jobs"""))
     return dict(controls=controls,scenario=name,rates=rates,queues=routes,budgets=budgets,seconds=seconds,samples=samples,results=results,
                 expired_attempts=int(lab.sql(f"select count(*) from job_attempts a join jobs j on j.id=a.job_id where outcome='expired' and starts_with(idempotency_key,'{name}')")))
 
@@ -169,10 +203,13 @@ if __name__=="__main__":
     p.add_argument("--scenario",choices=["all","equal","asymmetric","routed"],default="all")
     p.add_argument("--faults",action="store_true",help="disconnect clients and inject handler and webhook failures during asymmetric load")
     p.add_argument("--rolling",action="store_true",help="restart one worker at a time with readiness checks instead of killing both")
+    p.add_argument("--rehearsal",action="store_true",help="8+1 jobs/s, crash, disconnect, rolling restart and two-second API pause")
     args=p.parse_args()
+    if args.rehearsal and (not args.rolling or args.seconds<120):
+        p.error("--rehearsal requires --rolling and at least 120 seconds")
     if args.rolling and not args.faults: p.error("--rolling requires --faults")
     if args.faults and args.scenario!="asymmetric": p.error("--faults requires --scenario asymmetric")
-    if not 30<=args.seconds<=600: p.error("use 30 to 600 seconds per scenario")
+    if not 30<=args.seconds<=1800: p.error("use 30 to 1800 seconds per scenario")
     lab=Lab()
     if args.faults: lab.env["RELAY_DEMO_FAIL_FIRST"]="true"
     lab.env["RELAY_QUEUES"]="default,fast,slow"
@@ -184,11 +221,11 @@ if __name__=="__main__":
                     postgres=lab.sql("select version()"),settings=json.loads(lab.sql("select json_object_agg(name,setting) from pg_settings where name in ('shared_buffers','max_connections','fsync','synchronous_commit','work_mem')")),
                     workers=2,slots_per_worker=4,scenarios=[])
         for settings in [("equal",[20,20],["default","default"],[10000,10000],False),
-                         ("asymmetric",[70,5],["default","default"],[10000,10000],True),
+                         ("asymmetric",[8,1] if args.rehearsal or args.seconds>=1800 else [70,5],["default","default"],[10000,10000],True),
                          ("routed",[50,5],["fast","slow"],[600,10000],False)]:
             name,rates,routes,budgets,recover=settings
             if args.scenario not in ("all",name): continue
-            report["scenarios"].append(scenario(lab,name,rates,routes,budgets,args.seconds,recover,args.faults,args.rolling))
+            report["scenarios"].append(scenario(lab,name,rates,routes,budgets,args.seconds,recover,args.faults,args.rolling,args.rehearsal))
             args.output.write_text(json.dumps(report,indent=2)+"\n")
     finally:
         lab.dc("down","--volumes")

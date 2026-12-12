@@ -67,9 +67,9 @@ func enqueue(t *testing.T, p *pgxpool.Pool, kind string, max int32, payload stri
 
 func TestHandlerErrors(t *testing.T) {
 	h := Registry{"panic": func(context.Context, json.RawMessage) error { panic("boom") }}
-	for kind, want := range map[string]string{"missing": "unregistered", "panic": "handler panic: boom"} {
+	for kind, want := range map[string]string{"missing": "unregistered", "panic": "handler panic"} {
 		err := invoke(t.Context(), h, queue.Job{Kind: kind})
-		if err == nil || !strings.Contains(err.Error(), want) {
+		if err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "boom") {
 			t.Fatal(err)
 		}
 	}
@@ -99,7 +99,7 @@ func TestFailures(t *testing.T) {
 	}
 	start(t, p, c, h)
 	eventually(t, p, `SELECT count(*) FILTER (WHERE state='dead')=3 AND count(*) FILTER (WHERE kind='retry' AND state='succeeded' AND attempt_count=2)=1 FROM jobs`)
-	eventually(t, p, `SELECT count(DISTINCT error_message)=4 FROM job_attempts WHERE error_message IN ('retry me','handler panic: boom','context deadline exceeded','unregistered job type "unknown"')`)
+	eventually(t, p, `SELECT count(DISTINCT error_message)=4 FROM job_attempts WHERE error_message IN ('retry me','handler panic','context deadline exceeded','unregistered job type "unknown"')`)
 }
 
 func TestDrainKeepsLease(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/amgazal/relay-queue/internal/metrics"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
@@ -84,7 +85,15 @@ func run(ctx context.Context, log *slog.Logger) error {
 	defer pool.Close()
 	m := metrics.New(nil)
 	m.ObservePool(pool)
-	sender, err := webhook.NewSender(os.Getenv("RELAY_WEBHOOK_DESTINATIONS"), m)
+	newSender := webhook.NewSender
+	if os.Getenv("RELAY_ENV") == "production" {
+		newSender = webhook.NewScopedSender
+	}
+	destinations, err := database.Secret("RELAY_WEBHOOK_DESTINATIONS")
+	if err != nil {
+		return err
+	}
+	sender, err := newSender(destinations, m)
 	if err != nil {
 		return err
 	}
@@ -117,6 +126,22 @@ func run(ctx context.Context, log *slog.Logger) error {
 	return nil
 }
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "hosted" && os.Getenv("RELAY_ENV") != "production" {
+		slog.Error("hosted image requires production configuration")
+		os.Exit(1)
+	}
+	if len(os.Args) == 2 && os.Args[1] == "ready" {
+		client := http.Client{Timeout: 2 * time.Second}
+		res, err := client.Get("http://127.0.0.1:9092/readyz")
+		if err != nil {
+			os.Exit(1)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusOK {
+			os.Exit(1)
+		}
+		return
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil)).With("component", "worker")

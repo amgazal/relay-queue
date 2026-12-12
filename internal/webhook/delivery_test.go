@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"github.com/amgazal/relay-queue/internal/application"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -125,5 +126,35 @@ func TestApplicationDestination(t *testing.T) {
 	}
 	if _, err := dialPublic(t.Context(), "tcp", "169.254.169.254:443"); err == nil || err.Error() != "destination address restricted" {
 		t.Fatal(err)
+	}
+}
+
+func TestRestrictedAddresses(t *testing.T) {
+	for _, addr := range []string{"127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.0.1", "169.254.169.254", "100.100.100.200", "168.63.129.16", "::1", "::ffff:127.0.0.1", "fd00::1", "fe80::1"} {
+		if conn, err := dialPublic(t.Context(), "tcp", net.JoinHostPort(addr, "443")); err == nil {
+			conn.Close()
+			t.Fatal(addr)
+		} else if err.Error() != "destination address restricted" && net.ParseIP(addr).To4() != nil {
+			t.Fatal(addr, err)
+		}
+	}
+}
+
+func TestProductionDestinations(t *testing.T) {
+	for _, alias := range []string{"legacy", "00000000-0000-0000-0000-000000000000/events"} {
+		cfg, _ := json.Marshal(map[string]destination{alias: {"https://example.org/hook", secret}})
+		if _, err := NewScopedSender(string(cfg), metrics.New(nil)); err == nil {
+			t.Fatal("accepted legacy transport")
+		}
+	}
+	cfg, _ := json.Marshal(map[string]destination{eventID + "/events": {"https://example.org/hook", secret}})
+	s, err := NewScopedSender(string(cfg), metrics.New(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	transport := s.public.Transport.(*http.Transport)
+	if transport.Proxy != nil || transport.DialContext == nil || s.public.CheckRedirect(nil, nil) != http.ErrUseLastResponse {
+		t.Fatal("unsafe scoped transport")
 	}
 }

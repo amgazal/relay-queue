@@ -1,0 +1,49 @@
+groups:
+  - name: relay-staging
+    rules:
+      - alert: RelayAPIMissing
+        expr: (up{job="relay-api"} == 0) or absent(up{job="relay-api"})
+        for: 1m
+        annotations:
+          summary: Check API process, HTTPS readiness, network and migration history.
+      - alert: RelayWorkersDegraded
+        expr: sum(up{job="relay-worker"}) < 2 or absent(up{job="relay-worker"})
+        for: 2m
+        annotations:
+          summary: Check both workers and routes. Restore capacity before replacing another worker.
+      - alert: RelaySnapshotUnavailable
+        expr: relay_queue_snapshot_up == 0
+        for: 2m
+        annotations:
+          summary: Check PostgreSQL availability, pool pressure and scrape duration.
+      - alert: RelayWorkWaiting
+        expr: max(relay_oldest_eligible_age_seconds) > 60
+        for: 2m
+        annotations:
+          summary: Check matching routes, handler progress and receivers before scaling.
+      - alert: RelayBudgetExhausted
+        expr: increase(relay_retry_exhaustions_total[10m]) > 0 or delta(relay_queue_depth{state="dead"}[10m]) > 0
+        annotations:
+          summary: Inspect job history and correlate receipts before targeted retries.
+      - alert: RelayExpiredLease
+        expr: increase(relay_expired_attempts_recovered_total[10m]) > 0
+        annotations:
+          summary: Correlate shutdowns with lost renewals and database waits.
+      - alert: RelayWebhookFailure
+        expr: sum(increase(relay_webhook_deliveries_total{outcome=~"transient|permanent"}[10m])) > 0
+        annotations:
+          summary: Inspect destination configuration, response class and receiver readiness.
+      - alert: RelayPoolPressure
+        expr: relay_db_pool_acquired / relay_db_pool_limit >= 0.9 and rate(relay_db_pool_wait_seconds_total[5m]) > 0
+        for: 2m
+        annotations:
+          summary: Check blocked transactions and aggregate connection budget before resizing pools.
+      - alert: RelayStoragePressure
+        expr: max(relay_database_bytes) > 6000000000 or predict_linear(relay_database_bytes[6h], 86400) > 7000000000
+        for: 10m
+        annotations:
+          summary: Review growth and remaining provider disk. Expand capacity before exhausting space.
+      - record: relay:completion_rate_5m
+        expr: sum(rate(relay_jobs_completed_total[5m]))
+      - record: relay:failure_rate_5m
+        expr: sum(rate(relay_failed_attempts_total[5m]))

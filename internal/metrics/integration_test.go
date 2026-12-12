@@ -125,6 +125,18 @@ func TestObservedLifecycle(t *testing.T) {
 	}
 	must(q.Complete(ctx, claims[0].Ownership))
 	check("relay_jobs_completed_total 1", `relay_queue_depth{state="succeeded"} 1`)
+	if !strings.Contains(scrape(), "relay_database_bytes ") {
+		t.Fatal("missing storage gauge")
+	}
+	_, err = q.Enqueue(ctx, queue.Submission{Kind: "limited", Payload: json.RawMessage("{}"), MaxAttempts: 1})
+	must(err)
+	claims, err = q.Claim(ctx, "worker", 1, time.Minute)
+	must(err)
+	if len(claims) != 1 {
+		t.Fatal(claims)
+	}
+	must(q.Fail(ctx, claims[0].Ownership, "temporary"))
+	check("relay_retry_exhaustions_total 1")
 	p.Close()
 	check("relay_queue_snapshot_up 0")
 	if strings.Contains(scrape(), "relay_queue_depth{") {

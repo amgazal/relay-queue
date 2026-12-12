@@ -78,6 +78,15 @@ type Sender struct {
 }
 
 func NewSender(config string, m *metrics.Metrics) (*Sender, error) {
+	return newSender(config, m, false)
+}
+
+// NewScopedSender admits only tenant-qualified destinations on the restricted transport.
+func NewScopedSender(config string, m *metrics.Metrics) (*Sender, error) {
+	return newSender(config, m, true)
+}
+
+func newSender(config string, m *metrics.Metrics, scopedOnly bool) (*Sender, error) {
 	targets := map[string]destination{}
 	if config != "" {
 		d := json.NewDecoder(strings.NewReader(config))
@@ -89,6 +98,9 @@ func NewSender(config string, m *metrics.Metrics) (*Sender, error) {
 	for id, t := range targets {
 		alias := id
 		owner, name, scoped := strings.Cut(id, "/")
+		if scopedOnly && !scoped {
+			return nil, errors.New("production requires application-scoped webhook destinations")
+		}
 		if scoped {
 			alias = name
 			if !uuid.MatchString(owner) || owner == application.Legacy {

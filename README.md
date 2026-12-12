@@ -15,6 +15,8 @@ flowchart LR
 
 Jobs run **at least once**. Short transactions using `FOR UPDATE SKIP LOCKED` let workers claim different rows concurrently. A fresh token and expiring lease protect each claim. A separate attempt table preserves the history of retries and crash recovery. Every job type uses this same execution path.
 
+For independent deployment see the [Phase 13 results and reproduction steps](docs/PHASE13.md), [hosting comparison](docs/HOSTING.md) and [staging runbook](ops/staging/README.md). Hosted acceptance is pending.
+
 ## Quick start
 
 From a fresh clone, use Docker with Compose, OpenSSL, curl and Python 3. Run these commands in the same shell. PostgreSQL and the API bind to host loopback by default.

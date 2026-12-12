@@ -83,7 +83,7 @@ func (s *Scheduler) Create(ctx context.Context, in Input) (Schedule, error) {
 		in.Queue = "default"
 	}
 	var result Schedule
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		var now time.Time
 		if err := tx.QueryRow(ctx, "SELECT now()").Scan(&now); err != nil {
 			return err
@@ -91,6 +91,24 @@ func (s *Scheduler) Create(ctx context.Context, in Input) (Schedule, error) {
 		at, err := next(in.Cron, now)
 		if err != nil {
 			return err
+		}
+		// Serialize this tenant's schedule decisions. Keep the count in a
+		// separate READ COMMITTED statement so it sees the preceding commit.
+		owner := application.ID(ctx)
+		var budget int
+		if err := tx.QueryRow(ctx, "SELECT submissions_per_minute FROM applications WHERE id=$1 FOR NO KEY UPDATE", owner).Scan(&budget); err != nil {
+			return err
+		}
+		if budget > 0 {
+			var full bool
+			if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE enabled)>=$2 OR
+				count(*) FILTER (WHERE created_at>=statement_timestamp()-interval '1 minute')>=$2
+				FROM schedules WHERE application_id=$1`, owner, budget).Scan(&full); err != nil {
+				return err
+			}
+			if full {
+				return queue.ErrCapacity
+			}
 		}
 		result, err = scan(tx.QueryRow(ctx, "INSERT INTO schedules(name,cron,kind,payload,next_run,application_id,queue_name) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING "+fields, in.Name, in.Cron, in.Kind, in.Payload, at, application.ID(ctx), in.Queue))
 		return err

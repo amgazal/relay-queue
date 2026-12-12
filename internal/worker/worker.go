@@ -111,7 +111,8 @@ func (w *Worker) recoverExpired(ctx context.Context) {
 func invoke(ctx context.Context, handlers Registry, job queue.Job) (err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			err = fmt.Errorf("handler panic: %v", p)
+			// Attempt errors are visible through the application API.
+			err = errors.New("handler panic")
 		}
 	}()
 	h := handlers[job.Kind]

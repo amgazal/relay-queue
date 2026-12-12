@@ -1,0 +1,28 @@
+rule_files: [rules.yml]
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'up{job="relay-worker",instance="worker-a"}'
+        values: '1+0x8'
+      - series: 'relay_oldest_eligible_age_seconds'
+        values: '61+0x8'
+      - series: 'relay_jobs_completed_total'
+        values: '0+30x12'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: RelayWorkersDegraded
+        exp_alerts:
+          - exp_annotations:
+              summary: Check both workers and routes. Restore capacity before replacing another worker.
+      - eval_time: 3m
+        alertname: RelayWorkWaiting
+        exp_alerts:
+          - exp_annotations:
+              summary: Check matching routes, handler progress and receivers before scaling.
+    promql_expr_test:
+      - expr: relay:completion_rate_5m
+        eval_time: 6m
+        exp_samples:
+          - labels: relay:completion_rate_5m
+            value: 1

@@ -1,0 +1,44 @@
+primary_region = "iad"
+kill_signal = "SIGTERM"
+kill_timeout = 40
+
+[build]
+  dockerfile = "Dockerfile"
+  build-target = "hosted-worker"
+
+[deploy]
+  strategy = "rolling"
+
+[[restart]]
+  policy = "always"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "512mb"
+
+[[files]]
+  guest_path = "/db-ca.pem"
+  secret_name = "DB_CA_BASE64"
+
+[metrics]
+  port = 9092
+  path = "/metrics"
+
+[checks.ready]
+  type = "http"
+  port = 9092
+  method = "GET"
+  path = "/readyz"
+  interval = "15s"
+  timeout = "3s"
+  grace_period = "15s"
+
+[env]
+  RELAY_ENV = "production"
+  RELAY_WORKER_METRICS_ADDR = ":9092"
+  RELAY_CONCURRENCY = "4"
+  RELAY_QUEUES = "notifications"
+  RELAY_POLL_INTERVAL = "1s"
+  RELAY_SHUTDOWN_GRACE = "20s"
+  GOMEMLIMIT = "384MiB"

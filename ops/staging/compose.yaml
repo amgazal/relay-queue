@@ -1,0 +1,74 @@
+# Host behind an HTTPS proxy on the same machine. Database is external.
+name: relay-staging
+x-runtime: &runtime
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: 512m
+  cpus: 1
+  pids_limit: 128
+  stop_grace_period: 40s
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+
+x-worker: &worker
+  <<: *runtime
+  image: ${WORKER_IMAGE:?set the reviewed worker image}
+  environment:
+    RELAY_ENV: production
+    RELAY_DATABASE_URL_FILE: /run/secrets/worker_url
+    RELAY_WEBHOOK_DESTINATIONS_FILE: /run/secrets/destinations
+    RELAY_WORKER_METRICS_ADDR: ":9092"
+    RELAY_CONCURRENCY: "4"
+    RELAY_QUEUES: ${RELAY_QUEUES:?specify routes}
+    RELAY_SHUTDOWN_GRACE: 20s
+    GOMEMLIMIT: 384MiB
+  secrets: [worker_url, destinations, db_ca]
+  healthcheck:
+    test: ["CMD", "/relay-worker", "ready"]
+    interval: 10s
+    timeout: 3s
+    retries: 3
+
+services:
+  api:
+    <<: *runtime
+    image: ${API_IMAGE:?set the reviewed API image}
+    ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
+    environment:
+      RELAY_ENV: production
+      RELAY_DATABASE_URL_FILE: /run/secrets/api_url
+      RELAY_API_ADDR: ":8080"
+      RELAY_API_METRICS_ADDR: ":9091"
+      RELAY_MAX_ACTIVE_JOBS: "5000"
+      RELAY_MAX_IN_FLIGHT: "24"
+      RELAY_WEBHOOKS_ONLY: "true"
+      GOMEMLIMIT: 384MiB
+    secrets: [api_url, db_ca]
+    healthcheck:
+      test: ["CMD", "/relay-api", "ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+  worker-a: *worker
+  worker-b: *worker
+  prometheus:
+    profiles: [monitor]
+    image: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.path=/prometheus","--storage.tsdb.retention.time=7d","--storage.tsdb.retention.size=512MB"]
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules.yml:/etc/prometheus/rules.yml:ro
+      - monitoring:/prometheus
+
+volumes:
+  monitoring:
+secrets:
+  api_url: {file: "${SECRET_DIR:?absolute path to secret directory}/api_url"}
+  worker_url: {file: "${SECRET_DIR:?absolute path to secret directory}/worker_url"}
+  destinations: {file: "${SECRET_DIR:?absolute path to secret directory}/destinations"}
+  db_ca: {file: "${SECRET_DIR:?absolute path to secret directory}/db_ca"}

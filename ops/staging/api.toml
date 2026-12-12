@@ -1,0 +1,52 @@
+primary_region = "iad"
+kill_signal = "SIGTERM"
+kill_timeout = 40
+
+[build]
+  dockerfile = "Dockerfile"
+  build-target = "hosted-api"
+
+[deploy]
+  strategy = "rolling"
+
+[[restart]]
+  policy = "always"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "512mb"
+
+[[files]]
+  guest_path = "/db-ca.pem"
+  secret_name = "DB_CA_BASE64"
+
+[metrics]
+  port = 9091
+  path = "/metrics"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 16
+    hard_limit = 24
+
+[[http_service.checks]]
+  method = "GET"
+  path = "/readyz"
+  interval = "15s"
+  timeout = "3s"
+  grace_period = "15s"
+
+[env]
+  RELAY_API_ADDR = ":8080"
+  RELAY_API_METRICS_ADDR = ":9091"
+  RELAY_ENV = "production"
+  RELAY_WEBHOOKS_ONLY = "true"
+  RELAY_MAX_IN_FLIGHT = "24"
+  RELAY_MAX_ACTIVE_JOBS = "5000"
+  GOMEMLIMIT = "384MiB"
