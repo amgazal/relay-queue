@@ -55,7 +55,7 @@ Send an empty body. Both return the updated job detail on success (200), 404 for
 
 `GET /v1/stats` returns application-scoped counts for all five states, queue_depth (all queued jobs including delayed jobs), running and dead counts, oldest_queued_age_seconds (since creation, null if empty), and completions_last_60s (successful completions during the trailing minute). All metrics come from a single database snapshot.
 
-`GET /healthz` returns 200 with `{"status":"alive"}`. `GET /readyz` returns 200 with `{"status":"ready"}` after a successful database ping or 503 if the ping fails or exceeds one second. Both probes are public.
+`GET /healthz` returns 200 with `{"status":"alive"}`. `GET /readyz` returns 200 with `{"status":"ready"}` when the PostgreSQL session is writable, the migration ledger matches versions 1–6 and core relations resolve. Failure or a timeout after one second returns 503. Both probes are public.
 
 ## Admission and errors
 

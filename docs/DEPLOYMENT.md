@@ -1,6 +1,6 @@
 # Running Relay with Docker
 
-The default stack requires Docker with Compose. PostgreSQL, the migration client, the API and the worker run in containers. Make provides shortcuts. The optional demo uses OpenSSL inside its certificate initializer. The quick start uses host OpenSSL only to generate random secrets.
+For independent hosting, see the [production settings, grants and verification procedure](PHASE12.md). The default stack requires Docker with Compose. PostgreSQL, the migration client, the API and the worker run in containers. Make provides shortcuts. The optional demo uses OpenSSL inside its certificate initializer. The quick start uses host OpenSSL only to generate random secrets.
 
 ```mermaid
 flowchart LR
@@ -24,7 +24,7 @@ curl -fsS http://127.0.0.1:8080/readyz
 
 Compose waits for PostgreSQL's healthcheck. The one-shot `migrate` service runs `psql` with error-stop against the read-only migrations directory. Relative SQL includes work from `/migrations/apply.psql`. The script takes a transaction-level PostgreSQL advisory lock and records versions 001–006 alongside their schema changes. Concurrent migration commands serialize. A failed migration rolls back and blocks application startup. Exit code zero from the migrator is expected.
 
-API and worker each run a Go executable directly as PID 1. The API's container healthcheck calls its database-backed readiness endpoint using the binary's `ready` subcommand. The public `/healthz` checks liveness. The worker validates its database connection on startup, then claims jobs and reaps expired attempts. Worker process status, metrics and job progress provide ongoing worker diagnostics.
+API and worker each run a Go executable directly as PID 1. The API's container healthcheck calls its database-backed readiness endpoint using the binary's `ready` subcommand. The public `/healthz` checks liveness. Both processes check for a writable database session with the expected migration history and core relations on startup. The worker exposes /healthz and /readyz on its optional metrics listener, then claims jobs and reaps expired attempts. Worker process status, metrics and job progress provide ongoing worker diagnostics.
 
 ## Configuration
 

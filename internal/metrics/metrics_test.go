@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net"
@@ -55,6 +56,26 @@ func TestListenerAndIsolation(t *testing.T) {
 		if res, err = http.Get(url + "/metrics"); err == nil {
 			res.Body.Close()
 			t.Fatal("listener still open")
+		}
+	}
+}
+
+func TestWorkerProbes(t *testing.T) {
+	m := New(nil)
+	m.Ready = func(context.Context) bool { return false }
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.serve(ln, slog.New(slog.DiscardHandler))()
+	for path, want := range map[string]int{"/healthz": 200, "/readyz": 503} {
+		res, err := http.Get("http://" + ln.Addr().String() + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != want {
+			t.Fatal(path, res.Status)
 		}
 	}
 }

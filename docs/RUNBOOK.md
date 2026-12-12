@@ -2,7 +2,7 @@
 
 ## Bring up the local stack
 
-Follow the [quick start](../README.md#quick-start) to set a private API key and start Compose. PostgreSQL must become healthy and the one-shot migration must exit successfully before the application services start. Use the same Compose project name and credentials across restarts.
+Follow the [quick start](../README.md#quick-start) to issue an application credential and start Compose. PostgreSQL must become healthy and the one-shot migration must exit successfully before the application services start. Use the same Compose project name and credentials across restarts.
 
 ```sh
 docker compose ps -a
@@ -12,7 +12,7 @@ docker compose logs --tail=40 migrate api worker
 docker compose up -d --scale worker=2
 ```
 
-Health checks process liveness; readiness checks a database ping with a one-second timeout. Check migration status separately. Each worker generates its own ID. To stop and retain the database, run `docker compose --profile demo down`. The default 35-second worker container stop deadline leaves time for its 20-second drain period.
+Health checks process liveness; readiness checks a writable session, migration ledger and core relations within one second. Check runtime grants separately. Each worker generates its own ID. To stop and retain the database, run `docker compose --profile demo down`. The default 35-second worker container stop deadline leaves time for its 20-second drain period.
 
 Set POSTGRES_USER, POSTGRES_DB, POSTGRES_PASSWORD and POSTGRES_PORT before initializing a volume. Issue API credentials with relay-admin. RELAY_API_KEY is optional legacy access. Tune RELAY_CONCURRENCY, RELAY_LEASE and RELAY_HANDLER_TIMEOUT together: a long handler needs capacity and heartbeats throughout execution. RELAY_MAX_ACTIVE_JOBS counts queued and running jobs. Match this setting across API replicas. See the [full environment table](DEPLOYMENT.md#configuration) and [metrics settings](OBSERVABILITY.md).
 
@@ -63,6 +63,8 @@ docker run --rm --network "container:$(docker compose ps -q api)" curlimages/cur
 
 ## Protect and restore state
 
+Follow the [recovery checklist](PHASE12.md#recovery) before enabling any consumers.
+
 A named Docker volume preserves data across ordinary restarts. Back up the database separately and protect backups as sensitive data: they contain payloads, attempt history and receiver event IDs. Example for the local default database, from a shell with a private backup directory outside the repository:
 
 ```sh
@@ -75,4 +77,4 @@ docker compose exec -T db pg_dump -U relay -d relay -Fc > "$backup" &&
 
 A readable archive is only the first check. Restore into a fresh database in an isolated environment, with network egress disabled and workers and schedulers stopped. Use pg_restore with --exit-on-error, validate the schema version and row counts, then test a disposable job before a planned cutover. Restore the matching configuration and signing secrets through a separate secure channel. A database snapshot cannot roll back effects committed by an external receiver. Reconcile those effects before resuming delivery.
 
-The local deployment has one database, one shared API credential, and operator-managed storage and TLS. It includes neither automated failover nor a tested recovery-time objective. A dashboard could later provide a read-only view of queue depth, eligible age and attempt histories; the current CLI walkthrough and failure evidence already demonstrate the backend behavior.
+The local deployment has one database, separately issued application credentials, and operator-managed storage and TLS. It includes neither automated failover nor a tested recovery-time objective. A dashboard could later provide a read-only view of queue depth, eligible age and attempt histories; the current CLI walkthrough and failure evidence already demonstrate the backend behavior.

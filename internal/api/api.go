@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/amgazal/relay-queue/internal/application"
+	"github.com/amgazal/relay-queue/internal/database"
 	"github.com/amgazal/relay-queue/internal/metrics"
 	"io"
 	"log/slog"
@@ -105,10 +106,8 @@ func WithMetrics(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m 
 	})
 	handle("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { write(w, 200, map[string]string{"status": "alive"}) })
 	handle("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), time.Second)
-		defer cancel()
-		if e := s.pool.Ping(ctx); e != nil {
-			dbError(w, e)
+		if !database.Ready(r.Context(), s.pool) {
+			problem(w, 503, "UNAVAILABLE", "Service temporarily unavailable.")
 			return
 		}
 		write(w, 200, map[string]string{"status": "ready"})

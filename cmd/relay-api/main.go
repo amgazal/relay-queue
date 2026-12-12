@@ -14,20 +14,19 @@ import (
 	"time"
 
 	"github.com/amgazal/relay-queue/internal/api"
+	"github.com/amgazal/relay-queue/internal/database"
 	"github.com/amgazal/relay-queue/internal/scheduler"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func run(ctx context.Context, log *slog.Logger) error {
-	url := os.Getenv("RELAY_DATABASE_URL")
-	if url == "" {
-		return errors.New("RELAY_DATABASE_URL is required")
-	}
-	pool, err := pgxpool.New(ctx, url)
+	pool, err := database.Open(ctx)
 	if err != nil {
-		return errors.New("invalid RELAY_DATABASE_URL")
+		return err
 	}
 	defer pool.Close()
+	if os.Getenv("RELAY_ENV") == "production" && os.Getenv("RELAY_API_KEY") != "" {
+		return errors.New("use issued application credentials in production")
+	}
 	limit := 0
 	if raw, ok := os.LookupEnv("RELAY_MAX_ACTIVE_JOBS"); ok {
 		limit, err = strconv.Atoi(raw)
@@ -61,6 +60,9 @@ func run(ctx context.Context, log *slog.Logger) error {
 		return err
 	}
 	defer closeMetrics()
+	if !database.Ready(ctx, pool) {
+		return errors.New("PostgreSQL or schema not ready")
+	}
 	scheduling, stop := context.WithCancel(ctx)
 	stopped := make(chan struct{})
 	go func() {
@@ -77,7 +79,11 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 	drain, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return srv.Shutdown(drain)
+	if err := srv.Shutdown(drain); err != nil {
+		_ = srv.Close()
+		return err
+	}
+	return nil
 }
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "ready" {

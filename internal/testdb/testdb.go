@@ -37,10 +37,14 @@ func Open(t *testing.T) *pgxpool.Pool {
 	t.Cleanup(pool.Close)
 	files, err := filepath.Glob("../../migrations/*.sql")
 	check(t, err)
-	for _, file := range files {
+	_, err = pool.Exec(ctx, "CREATE TABLE schema_migrations(version integer PRIMARY KEY)")
+	check(t, err)
+	for i, file := range files {
 		sql, err := os.ReadFile(file)
 		check(t, err)
 		_, err = pool.Exec(ctx, string(sql))
+		check(t, err)
+		_, err = pool.Exec(ctx, "INSERT INTO schema_migrations VALUES ($1)", i+1)
 		check(t, err)
 	}
 	return pool

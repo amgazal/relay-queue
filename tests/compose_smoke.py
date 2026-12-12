@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.request
 import uuid
 
@@ -89,7 +90,23 @@ def run(work):
             state(job, "succeeded")
         ids = ",".join("'" + job + "'" for job in batch)
         assert sql(f"select count(distinct worker_id) from job_attempts where job_id in ({ids})") == "2"
-        compose("restart", "db")
+        # Keep processes running across the outage. Liveness stays independent.
+        compose("stop", "db")
+        assert api("/healthz")["status"] == "alive"
+        try:
+            api("/readyz")
+        except urllib.error.HTTPError as error:
+            assert error.code == 503
+        else:
+            raise AssertionError("ready while PostgreSQL was offline")
+        compose("start", "--wait", "db")
+        def recovered():
+            try:
+                return api("/readyz")["status"] == "ready"
+            except urllib.error.HTTPError:
+                return False
+        until(recovered, "pool reconnection")
+        state(submit("demo.sleep", {}), "succeeded")
         compose("up", "-d", "--wait", "--scale", "worker=2")
         compose("restart", "api")
         compose("up", "-d", "--wait", "--scale", "worker=2")

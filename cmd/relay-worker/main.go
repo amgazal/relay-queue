@@ -15,10 +15,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/amgazal/relay-queue/internal/database"
 	"github.com/amgazal/relay-queue/internal/queue"
 	"github.com/amgazal/relay-queue/internal/webhook"
 	"github.com/amgazal/relay-queue/internal/worker"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func config() (worker.Config, error) {
@@ -77,13 +77,9 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	url := os.Getenv("RELAY_DATABASE_URL")
-	if url == "" {
-		return errors.New("set RELAY_DATABASE_URL to the PostgreSQL connection string")
-	}
-	pool, err := pgxpool.New(ctx, url)
+	pool, err := database.Open(ctx)
 	if err != nil {
-		return errors.New("invalid RELAY_DATABASE_URL")
+		return err
 	}
 	defer pool.Close()
 	m := metrics.New(nil)
@@ -108,9 +104,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	if err = pool.Ping(ctx); err != nil {
-		return errors.New("PostgreSQL connection failed")
+	if !database.Ready(ctx, pool) {
+		return errors.New("PostgreSQL or schema not ready")
 	}
+	m.Ready = func(ctx context.Context) bool { return database.Ready(ctx, pool) }
 	closeMetrics, err := m.Listen(os.Getenv("RELAY_WORKER_METRICS_ADDR"), log)
 	if err != nil {
 		return err

@@ -6,6 +6,13 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
     version integer PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()
 );
+DO $$
+BEGIN
+    IF EXISTS (SELECT FROM schema_migrations WHERE version NOT BETWEEN 1 AND 6)
+       OR (SELECT count(*) <> max(version) FROM schema_migrations) THEN
+        RAISE EXCEPTION 'Unknown or incomplete Relay migration history';
+    END IF;
+END $$;
 SELECT NOT EXISTS (SELECT FROM schema_migrations WHERE version = 1) AS apply_v1 \gset
 \if :apply_v1
     \ir 001_jobs.sql

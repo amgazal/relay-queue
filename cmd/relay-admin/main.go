@@ -10,7 +10,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/amgazal/relay-queue/internal/database"
 )
 
 func run(args []string) error {
@@ -19,13 +19,9 @@ func run(args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	url := os.Getenv("RELAY_DATABASE_URL")
-	if url == "" {
-		return errors.New("RELAY_DATABASE_URL required")
-	}
-	db, err := pgxpool.New(ctx, url)
+	db, err := database.Open(ctx)
 	if err != nil {
-		return errors.New("invalid database configuration")
+		return err
 	}
 	defer db.Close()
 	var id string

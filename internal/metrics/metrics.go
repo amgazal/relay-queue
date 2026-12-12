@@ -10,6 +10,7 @@ import (
 )
 
 type Metrics struct {
+	Ready                                                                                 func(context.Context) bool
 	WebhookResults                                                                        *prometheus.CounterVec
 	WebhookDuration                                                                       prometheus.Histogram
 	SignatureFailures                                                                     prometheus.Counter
