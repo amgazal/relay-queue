@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+// Use the SDK's transport policy, validation, typed errors and cancellation.
+(async () => {
+  const {
+    RelayClient,
+    RelayError
+  } = await import("./packages/relay-sdk/index.js");
+  const {
+    readFileSync
+  } = require("node:fs");
+  const {
+    parseArgs
+  } = require("node:util");
+  const help = `Relay developer CLI • Node 22+
+  ./relay submit TYPE [--delay SECONDS] [--attempts N] [--key IDEMPOTENCY_KEY]
+  ./relay get|attempts|cancel|retry ID
+  ./relay list [--status STATE] [--type TYPE] [--limit N] [--cursor TOKEN]
+  ./relay schedule NAME 'UTC CRON' TYPE
+  ./relay schedules [--cursor TOKEN] [--limit N]
+  ./relay pause|resume ID
+  ./relay stats
+
+Use --payload FILE or --payload - for JSON on stdin (default {}). Add --queue NAME
+to submissions, --before N to attempts and --json for scripts. Use RELAY_URL
+(default http://127.0.0.1:8080) and RELAY_API_KEY_FILE or RELAY_API_KEY.
+Cancel, retry, pause and resume require --yes. Retry extends a dead job by one attempt.`;
+  try {
+    const strings = Object.fromEntries("delay attempts key payload queue status type limit cursor before".split(" ").map(k => [k, {
+      type: "string"
+    }]));
+    const {
+      positionals: [cmd, ...args],
+      values: v
+    } = parseArgs({
+      allowPositionals: true,
+      options: {
+        ...strings,
+        help: {
+          type: "boolean"
+        },
+        yes: {
+          type: "boolean"
+        },
+        json: {
+          type: "boolean"
+        }
+      }
+    });
+    if (!cmd || v.help || cmd === "help") return console.log(help);
+    const counts = {
+      submit: 1,
+      schedule: 3,
+      stats: 0,
+      list: 0,
+      schedules: 0,
+      get: 1,
+      cancel: 1,
+      retry: 1,
+      attempts: 1,
+      pause: 1,
+      resume: 1
+    };
+    if (counts[cmd] !== args.length) throw Error();
+    if (["cancel", "retry", "pause", "resume"].includes(cmd) && !v.yes) throw Error();
+    const allowed = {
+      submit: ["delay", "attempts", "key", "payload", "queue"],
+      schedule: ["payload", "queue"],
+      list: ["limit", "cursor", "type", "status"],
+      schedules: ["cursor", "limit"],
+      attempts: ["before"]
+    }[cmd] || [];
+    if (Object.keys(v).some(k => !["yes", "json"].includes(k) && !allowed.includes(k))) throw Error();
+    const env = process.env;
+    if (env.RELAY_API_KEY_FILE && env.RELAY_API_KEY) throw Error();
+    const apiKey = env.RELAY_API_KEY_FILE ? readFileSync(env.RELAY_API_KEY_FILE, "utf8").trim() : env.RELAY_API_KEY;
+    const client = new RelayClient({
+      baseUrl: env.RELAY_URL || "http://127.0.0.1:8080",
+      apiKey
+    });
+    const payload = v.payload ? JSON.parse(readFileSync(v.payload === "-" ? 0 : v.payload, "utf8")) : {};
+    const [id, cron, type] = args;
+    const filters = Object.fromEntries(Object.entries(v).filter(([k]) => allowed.includes(k)));
+    let data;
+    switch (cmd) {
+      case "submit":
+        data = await client.submit({
+          type: id,
+          payload,
+          queue: v.queue,
+          delay_seconds: Number(v.delay ?? 0),
+          max_attempts: Number(v.attempts ?? 5),
+          idempotency_key: v.key
+        });
+        break;
+      case "schedule":
+        data = await client.createSchedule({
+          name: id,
+          cron,
+          type,
+          payload,
+          queue: v.queue
+        });
+        break;
+      case "pause":
+      case "resume":
+        data = await client.schedule(id, cmd);
+        break;
+      case "attempts":
+        data = await client.attempts(id, v.before);
+        break;
+      case "list":
+      case "schedules":
+        data = await client[cmd](filters);
+        break;
+      case "stats":
+        data = await client.stats();
+        break;
+      default:
+        data = await client[cmd](id);
+    }
+    if (v.json) return console.log(JSON.stringify(data));
+    const rows = data.jobs || data.schedules || data.attempts || [data.counts || data];
+    console.table(rows.map(({
+      payload,
+      last_error,
+      ...row
+    }) => row));
+    if (data.next_cursor) console.log("Next page with --cursor", data.next_cursor);
+  } catch (e) {
+    if (!(e instanceof RelayError)) {
+      console.error("Check arguments, --yes, credential file and JSON input. Run ./relay help.");
+      process.exitCode = 2;
+      return;
+    }
+    console.error(e.message, {
+      configuration: "Check RELAY_URL and credential.",
+      authentication: "Check the application key.",
+      conflict: "Check job state or idempotency key.",
+      rate_limit: "Back off and retry with the same key.",
+      missing: "Check the ID and application.",
+      validation: "Check payload, type, UUID and numeric bounds."
+    }[e.kind] || "Check connectivity and reconcile submissions before retrying.");
+    process.exitCode = 1;
+  }
+})();

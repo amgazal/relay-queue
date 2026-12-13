@@ -82,7 +82,7 @@ func Ready(ctx context.Context, p *pgxpool.Pool) bool {
 	defer cancel()
 	var ready bool
 	err := p.QueryRow(ctx, `SELECT current_setting('transaction_read_only')='off'
- AND array_agg(version ORDER BY version)=ARRAY[1,2,3,4,5,6]
+ AND array_agg(version ORDER BY version)=ARRAY[1,2,3,4,5,6,7]
  AND to_regclass('jobs') IS NOT NULL AND to_regclass('job_attempts') IS NOT NULL
  AND to_regclass('schedules') IS NOT NULL AND to_regclass('applications') IS NOT NULL
  AND to_regclass('application_keys') IS NOT NULL FROM schema_migrations`).Scan(&ready)

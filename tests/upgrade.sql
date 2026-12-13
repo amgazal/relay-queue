@@ -24,4 +24,10 @@ BEGIN
            AND queue_name='default' AND application_id='00000000-0000-0000-0000-000000000000')
     THEN RAISE EXCEPTION 'migration changed legacy data'; END IF;
 END $$;
+\ir ../migrations/007_retry_policy.sql
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT FROM jobs WHERE retry_initial_seconds=1 AND retry_max_seconds=300)
+ THEN RAISE EXCEPTION 'missing retry defaults'; END IF;
+END $$;
 ROLLBACK;

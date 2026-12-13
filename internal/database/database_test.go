@@ -46,7 +46,7 @@ func TestReady(t *testing.T) {
 	if readonly.Ping(ctx) != nil || Ready(ctx, readonly) {
 		t.Fatal("expected reachable but unready read-only database")
 	}
-	for _, sql := range []string{"INSERT INTO schema_migrations VALUES (7)", "DELETE FROM schema_migrations WHERE version IN (3,7)", "DROP TABLE schema_migrations"} {
+	for _, sql := range []string{"INSERT INTO schema_migrations VALUES (8)", "DELETE FROM schema_migrations WHERE version IN (3,8)", "DROP TABLE schema_migrations"} {
 		if _, err := p.Exec(ctx, sql); err != nil {
 			t.Fatal(err)
 		}

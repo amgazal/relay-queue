@@ -62,3 +62,21 @@ bench-verify:
 	python3 benchmarks/verify.py benchmarks/results.json
 bench-clean:
 	python3 benchmarks/cleanup.py "$(PROJECT)"
+
+.PHONY: studio studio-core studio-logs studio-down studio-seed reports dashboard
+dashboard:
+	npm --prefix dashboard ci --no-audit --no-fund
+	npm --prefix dashboard run build
+studio: dashboard
+	python3 ops/local/studio.py studio
+reports:
+	python3 ops/local/studio.py reports
+studio-core studio-logs studio-down studio-seed:
+	python3 ops/local/studio.py $(@:studio-%=%)
+
+.PHONY: studio-test
+# Requires "make studio reports studio-seed" and the Playwright Chromium binary.
+studio-test:
+	python3 tests/contract.py
+	npm --prefix packages/relay-sdk test
+	npm --prefix dashboard test

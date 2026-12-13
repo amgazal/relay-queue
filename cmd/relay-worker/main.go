@@ -20,6 +20,7 @@ import (
 	"github.com/amgazal/relay-queue/internal/queue"
 	"github.com/amgazal/relay-queue/internal/webhook"
 	"github.com/amgazal/relay-queue/internal/worker"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 func config() (worker.Config, error) {
@@ -85,6 +86,9 @@ func run(ctx context.Context, log *slog.Logger) error {
 	defer pool.Close()
 	m := metrics.New(nil)
 	m.ObservePool(pool)
+	capacity := prometheus.NewGauge(prometheus.GaugeOpts{Name: "relay_worker_concurrency", Help: "Configured execution slots for this worker.", ConstLabels: prometheus.Labels{"worker": cfg.ID}})
+	capacity.Set(float64(cfg.Concurrency))
+	m.Registry.MustRegister(capacity)
 	newSender := webhook.NewSender
 	if os.Getenv("RELAY_ENV") == "production" {
 		newSender = webhook.NewScopedSender
@@ -116,7 +120,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if !database.Ready(ctx, pool) {
 		return errors.New("PostgreSQL or schema not ready")
 	}
-	m.Ready = func(ctx context.Context) bool { return database.Ready(ctx, pool) }
+	m.Ready = func(probe context.Context) bool { return ctx.Err() == nil && database.Ready(probe, pool) }
 	closeMetrics, err := m.Listen(os.Getenv("RELAY_WORKER_METRICS_ADDR"), log)
 	if err != nil {
 		return err

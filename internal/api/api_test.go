@@ -418,7 +418,7 @@ func TestApplicationBoundaries(t *testing.T) {
 
 func TestHostedPolicy(t *testing.T) {
 	p := testdb.Open(t)
-	h, err := WithPolicy(p, credential, 100, slog.New(slog.DiscardHandler), metrics.New(nil), Policy{1, true})
+	h, err := WithPolicy(p, credential, 100, slog.New(slog.DiscardHandler), metrics.New(nil), Policy{MaxInFlight: 1, WebhooksOnly: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,4 +456,55 @@ func TestHostedPolicy(t *testing.T) {
 	if run("GET", "/v1/jobs", "") != 200 {
 		t.Fatal("slot leak")
 	}
+}
+
+func TestManagement(t *testing.T) {
+	f := setup(t, 0)
+	token := strings.Repeat("o", 32)
+	h, e := WithPolicy(f.p, credential, 0, slog.New(slog.DiscardHandler), metrics.New(nil), Policy{Observer: token})
+	if e != nil {
+		t.Fatal(e)
+	}
+	f.s = httptest.NewServer(h)
+	defer f.s.Close()
+	other := sha256.Sum256([]byte("other"))
+	_, e = f.p.Exec(t.Context(), "WITH a AS (INSERT INTO applications(name) VALUES ('second') RETURNING id) INSERT INTO application_keys(application_id,digest) SELECT id,$1 FROM a", other[:])
+	if e != nil {
+		t.Fatal(e)
+	}
+	post := `{"type":"demo.fail","payload":{"secret":"never-render"},"retry_initial_seconds":4,"retry_max_seconds":6,"idempotency_key":"a"}`
+	j := f.call("POST", "/v1/jobs", post, 201)["id"].(string)
+	f.call("POST", "/v1/jobs", post, 200)
+	f.call("POST", "/v1/jobs", strings.Replace(post, "4", "5", 1), 409)
+	f.call("POST", "/v1/jobs", strings.Replace(post, "4", "7", 1), 400)
+	f.call("GET", "/v1/overview?range=7d", "", 200)
+	f.call("GET", "/v1/overview?range=1y", "", 400)
+	path := "/v1/jobs/" + j + "/attempts"
+	if strings.Contains(fmt.Sprint(f.call("GET", path, "", 200)), "never-render") {
+		t.Fatal("payload exposed")
+	}
+	if len(f.call("GET", "/v1/jobs?id="+j+"&created_from=2020-01-01T00:00:00Z", "", 200)["jobs"].([]any)) != 1 {
+		t.Fatal("filter")
+	}
+	f.call("GET", "/v1/jobs?scheduled_to=bad", "", 400)
+	sid := f.call("POST", "/v1/schedules", `{"name":"daily","cron":"0 0 * * *","type":"demo.noop","payload":{}}`, 201)["id"].(string)
+	schedule := "/v1/schedules/" + sid
+	f.call("DELETE", schedule, "", 200)
+	f.call("PATCH", schedule, `{"cron":"1 1 * * *"}`, 200)
+	for _, tc := range []struct {
+		method, url, body, key string
+		code                   int
+	}{
+		{"GET", "/observer", "", "", 401}, {"GET", "/observer", "", credential, 401}, {"GET", "/observer", "", token, 200},
+		{"GET", "/v1/overview", "", token, 401}, {"GET", "/v1/overview", "", "", 401},
+		{"GET", path, "", "", 401}, {"GET", path, "", "other", 404},
+		{"POST", schedule + "/resume", "", "", 401}, {"POST", schedule + "/resume", "", "other", 404},
+		{"PATCH", schedule, `{"cron":"* * * * *"}`, "", 401}, {"PATCH", schedule, `{"cron":"* * * * *"}`, "other", 404},
+	} {
+		r, e := f.request(tc.method, tc.url, tc.body, tc.key)
+		if e != nil || r.status != tc.code {
+			t.Fatalf("%s %d %v", tc.url, r.status, e)
+		}
+	}
+	f.call("POST", schedule+"/resume", "", 200)
 }

@@ -36,6 +36,12 @@ func checkCapacity(ctx context.Context, tx pgx.Tx, limit int) error {
 }
 
 type Detail struct {
+	RetryInitial int32      `json:"retry_initial_seconds"`
+	RetryMax     int32      `json:"retry_max_seconds"`
+	Schedule     *string    `json:"schedule_id,omitempty"`
+	Occurrence   *time.Time `json:"occurrence_at,omitempty"`
+	Lease        *time.Time `json:"lease_expires_at,omitempty"`
+
 	Queue     string     `json:"queue"`
 	ID        string     `json:"id"`
 	Kind      string     `json:"type"`
@@ -49,12 +55,12 @@ type Detail struct {
 	LastError *string    `json:"last_error,omitempty"`
 }
 
-const detailFields = `j.queue_name,j.id::text,j.kind,j.state,j.priority,j.attempt_count,j.max_attempts,j.created_at,j.available_at,j.completed_at,
+const detailFields = `j.retry_initial_seconds,j.retry_max_seconds,j.schedule_id::text,j.occurrence_at,j.lease_expires_at,j.queue_name,j.id::text,j.kind,j.state,j.priority,j.attempt_count,j.max_attempts,j.created_at,j.available_at,j.completed_at,
  (SELECT error_message FROM job_attempts WHERE job_id=j.id AND error_message IS NOT NULL ORDER BY attempt_number DESC LIMIT 1)`
 
 func scanDetail(row pgx.Row) (Detail, error) {
 	var d Detail
-	err := row.Scan(&d.Queue, &d.ID, &d.Kind, &d.Status, &d.Priority, &d.Attempts, &d.Max, &d.Created, &d.Scheduled, &d.Completed, &d.LastError)
+	err := row.Scan(&d.RetryInitial, &d.RetryMax, &d.Schedule, &d.Occurrence, &d.Lease, &d.Queue, &d.ID, &d.Kind, &d.Status, &d.Priority, &d.Attempts, &d.Max, &d.Created, &d.Scheduled, &d.Completed, &d.LastError)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrMissing
 	}
@@ -70,6 +76,15 @@ type Cursor struct {
 }
 
 func (q *Queue) List(ctx context.Context, status, kind string, after *Cursor, limit int) ([]Detail, error) {
+	return q.Search(ctx, status, kind, after, limit, Filter{})
+}
+
+type Filter struct {
+	ID, Schedule                                       *string
+	CreatedFrom, CreatedTo, ScheduledFrom, ScheduledTo *time.Time
+}
+
+func (q *Queue) Search(ctx context.Context, status, kind string, after *Cursor, limit int, f Filter) ([]Detail, error) {
 	var created *time.Time
 	var id *string
 	if after != nil {
@@ -77,7 +92,10 @@ func (q *Queue) List(ctx context.Context, status, kind string, after *Cursor, li
 		id = &after.ID
 	}
 	rows, err := q.pool.Query(ctx, `SELECT `+detailFields+` FROM jobs j WHERE application_id=$6 AND ($1='' OR state=$1) AND ($2='' OR kind=$2)
- AND ($3::timestamptz IS NULL OR (created_at,id)<($3,$4::uuid)) ORDER BY created_at DESC,id DESC LIMIT $5`, status, kind, created, id, limit, application.ID(ctx))
+ AND ($7::uuid IS NULL OR id=$7) AND ($8::uuid IS NULL OR schedule_id=$8)
+ AND ($9::timestamptz IS NULL OR created_at>=$9) AND ($10::timestamptz IS NULL OR created_at<$10)
+ AND ($11::timestamptz IS NULL OR available_at>=$11) AND ($12::timestamptz IS NULL OR available_at<$12)
+ AND ($3::timestamptz IS NULL OR (created_at,id)<($3,$4::uuid)) ORDER BY created_at DESC,id DESC LIMIT $5`, status, kind, created, id, limit, application.ID(ctx), f.ID, f.Schedule, f.CreatedFrom, f.CreatedTo, f.ScheduledFrom, f.ScheduledTo)
 	if err != nil {
 		return nil, err
 	}

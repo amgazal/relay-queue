@@ -3,8 +3,10 @@ package scheduler
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/amgazal/relay-queue/internal/application"
 	"github.com/amgazal/relay-queue/internal/metrics"
 	"log/slog"
@@ -163,6 +165,20 @@ func (s *Scheduler) Dispatch(ctx context.Context) (bool, error) {
 		}
 		expression, occurrence, cutoff = expr, due, now
 		if !exists {
+			// Opt-in webhook template. Derive one stable identity from the persisted UTC tick.
+			if kind == "webhook.deliver" {
+				var object map[string]json.RawMessage
+				if json.Unmarshal(payload, &object) == nil && string(object["event_id"]) == `"$occurrence"` {
+					digest := sha256.Sum256([]byte(id + "/" + due.UTC().Format(time.RFC3339Nano)))
+					digest[6] = (digest[6] & 15) | 128
+					digest[8] = (digest[8] & 63) | 128
+					object["event_id"] = json.RawMessage(fmt.Sprintf(`"%x-%x-%x-%x-%x"`, digest[:4], digest[4:6], digest[6:8], digest[8:10], digest[10:16]))
+					payload, err = json.Marshal(object)
+					if err != nil {
+						return err
+					}
+				}
+			}
 			created = true
 			j, _, err := queue.SubmitTx(application.WithID(ctx, owner), tx, queue.Submission{Queue: route, Kind: kind, Payload: payload, ScheduledAt: &due}, 0, s.limit)
 			if err != nil {
@@ -232,4 +248,47 @@ func skipped(expr string, due, cutoff time.Time) int64 {
 		}
 	}
 	return n
+}
+
+// Change serializes activation against creation and dispatch. Resuming skips paused ticks.
+func (s *Scheduler) Change(ctx context.Context, id, expr string, resume bool) (Schedule, error) {
+	owner := application.ID(ctx)
+	var result Schedule
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		var budget int
+		if err := tx.QueryRow(ctx, "SELECT submissions_per_minute FROM applications WHERE id=$1 FOR NO KEY UPDATE", owner).Scan(&budget); err != nil {
+			return err
+		}
+		current, err := scan(tx.QueryRow(ctx, "SELECT "+fields+" FROM schedules WHERE id=$1 AND application_id=$2 FOR UPDATE", id, owner))
+		if err != nil {
+			return err
+		}
+		if resume {
+			if current.Enabled {
+				result = current
+				return nil
+			}
+			expr = current.Cron
+			if budget > 0 {
+				var full bool
+				if err = tx.QueryRow(ctx, "SELECT count(*)>=$2 FROM schedules WHERE application_id=$1 AND enabled", owner, budget).Scan(&full); err != nil {
+					return err
+				}
+				if full {
+					return queue.ErrCapacity
+				}
+			}
+		}
+		var now time.Time
+		if err := tx.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&now); err != nil {
+			return err
+		}
+		at, err := next(expr, now)
+		if err != nil {
+			return err
+		}
+		result, err = scan(tx.QueryRow(ctx, "UPDATE schedules SET cron=$1,next_run=$2,enabled=enabled OR $3,updated_at=clock_timestamp() WHERE id=$4 AND application_id=$5 RETURNING "+fields, expr, at, resume, id, owner))
+		return err
+	})
+	return result, err
 }

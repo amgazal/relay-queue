@@ -1,0 +1,3049 @@
+{
+  "arch": "aarch64",
+  "docker_cpus": 8,
+  "docker_memory": 8319770624,
+  "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "settings": {
+    "fsync": "on",
+    "max_connections": "100",
+    "shared_buffers": "16384",
+    "synchronous_commit": "on",
+    "work_mem": "4096"
+  },
+  "workers": 2,
+  "slots_per_worker": 4,
+  "scenarios": [
+    {
+      "controls": {
+        "crash_start_s": 61.321,
+        "crash_seconds": 13.156832749955356,
+        "disconnected": 13,
+        "disconnect_to_ready_s": 0.35220958304125816,
+        "roll_start_s": 120.394,
+        "rolling_restarts": 2,
+        "pause_to_ready_s": 2.30379333300516,
+        "dead": [
+          "failed",
+          "failed"
+        ],
+        "webhook": [
+          "failed",
+          "succeeded"
+        ],
+        "rows": {
+          "jobs": 2173,
+          "attempts": 2177,
+          "scheduled": 10,
+          "jobs_bytes": 1523712,
+          "attempts_bytes": 729088
+        }
+      },
+      "scenario": "asymmetric",
+      "rates": [
+        8,
+        1
+      ],
+      "queues": [
+        "default",
+        "default"
+      ],
+      "budgets": [
+        10000,
+        10000
+      ],
+      "seconds": 240,
+      "samples": [
+        {
+          "db_epoch": 1797094967.751271,
+          "locks": 0,
+          "connections": 12,
+          "jobs_bytes": 172032,
+          "attempts_bytes": 65536,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 0
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 0
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.010384167,
+          "relay_db_pool_waits_total": 1.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.058578957,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.067577251,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": -0.81,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.30%",
+              "MemPerc": "0.09%",
+              "MemUsage": "6.98MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "8.43%",
+              "MemPerc": "0.72%",
+              "MemUsage": "57.26MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.94%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.36MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "4.00%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.67MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797094973.120756,
+          "locks": 0,
+          "connections": 14,
+          "jobs_bytes": 212992,
+          "attempts_bytes": 65536,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.710812,
+              "running": 0,
+              "done": 36
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 6
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.019581042,
+          "relay_db_pool_waits_total": 2.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.058578957,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 1.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.067577251,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 4.55,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.13%",
+              "MemPerc": "0.13%",
+              "MemUsage": "9.949MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "9.32%",
+              "MemPerc": "0.73%",
+              "MemUsage": "57.63MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.60%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.11MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.61%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.4MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797094978.622479,
+          "locks": 0,
+          "connections": 14,
+          "jobs_bytes": 245760,
+          "attempts_bytes": 122880,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 81
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 11
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.019581042,
+          "relay_db_pool_waits_total": 2.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.058578957,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.067577251,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 10.05,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.55%",
+              "MemPerc": "0.13%",
+              "MemUsage": "10.37MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "11.74%",
+              "MemPerc": "0.76%",
+              "MemUsage": "60.6MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "2.90%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.76MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.85%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.25MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797094983.944141,
+          "locks": 0,
+          "connections": 14,
+          "jobs_bytes": 245760,
+          "attempts_bytes": 139264,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.288806,
+              "running": 1,
+              "done": 123
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 18
+            }
+          },
+          "relay_db_pool_acquired": 2.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.019581042,
+          "relay_db_pool_waits_total": 2.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.058578957,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.067577251,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 15.38,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.13%",
+              "MemPerc": "0.14%",
+              "MemUsage": "10.75MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "10.95%",
+              "MemPerc": "0.77%",
+              "MemUsage": "60.72MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.26%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.64MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.70%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.83MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797094989.138477,
+          "locks": 0,
+          "connections": 14,
+          "jobs_bytes": 311296,
+          "attempts_bytes": 147456,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.481339,
+              "running": 0,
+              "done": 165
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.479349,
+              "running": 0,
+              "done": 22
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.019581042,
+          "relay_db_pool_waits_total": 2.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.058578957,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.067577251,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 20.57,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.97%",
+              "MemPerc": "0.14%",
+              "MemUsage": "11.1MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "12.77%",
+              "MemPerc": "0.78%",
+              "MemUsage": "61.77MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.81%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.28MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.44%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.82MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797094994.489647,
+          "locks": 0,
+          "connections": 14,
+          "jobs_bytes": 344064,
+          "attempts_bytes": 155648,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.832676,
+              "running": 0,
+              "done": 208
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 28
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.019581042,
+          "relay_db_pool_waits_total": 2.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.058578957,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.067577251,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 25.92,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.40%",
+              "MemPerc": "0.13%",
+              "MemUsage": "10.71MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "10.42%",
+              "MemPerc": "0.78%",
+              "MemUsage": "61.88MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.90%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.54MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "2.89%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.82MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797094999.107154,
+          "locks": 0,
+          "connections": 14,
+          "jobs_bytes": 368640,
+          "attempts_bytes": 180224,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.446125,
+              "running": 0,
+              "done": 245
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.445888,
+              "running": 0,
+              "done": 32
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.019581042,
+          "relay_db_pool_waits_total": 2.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.058578957,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.067577251,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 30.55,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.45%",
+              "MemPerc": "0.13%",
+              "MemUsage": "10.47MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "22.88%",
+              "MemPerc": "0.79%",
+              "MemUsage": "62.3MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "5.83%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.38MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "5.08%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.43MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095004.503758,
+          "locks": 0,
+          "connections": 14,
+          "jobs_bytes": 442368,
+          "attempts_bytes": 245760,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.83952,
+              "running": 0,
+              "done": 288
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 38
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.019581042,
+          "relay_db_pool_waits_total": 2.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.058578957,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.067577251,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 35.95,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.54%",
+              "MemPerc": "0.14%",
+              "MemUsage": "11.42MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "13.64%",
+              "MemPerc": "0.78%",
+              "MemUsage": "61.57MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "4.68%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.86MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.92%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.73MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095009.319793,
+          "locks": 0,
+          "connections": 14,
+          "jobs_bytes": 475136,
+          "attempts_bytes": 253952,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.65868,
+              "running": 1,
+              "done": 326
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.658669,
+              "running": 0,
+              "done": 42
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.019581042,
+          "relay_db_pool_waits_total": 2.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.058578957,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.067577251,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 40.76,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.58%",
+              "MemPerc": "0.14%",
+              "MemUsage": "11.16MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "9.94%",
+              "MemPerc": "0.82%",
+              "MemUsage": "65.45MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "4.70%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.99MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.63%",
+              "MemPerc": "0.18%",
+              "MemUsage": "14.21MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095014.681257,
+          "locks": 0,
+          "connections": 14,
+          "jobs_bytes": 491520,
+          "attempts_bytes": 278528,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 1.023879,
+              "running": 2,
+              "done": 369
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.024076,
+              "running": 1,
+              "done": 48
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.019581042,
+          "relay_db_pool_waits_total": 2.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.058578957,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.067577251,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 46.12,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.30%",
+              "MemPerc": "0.14%",
+              "MemUsage": "11.19MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "8.60%",
+              "MemPerc": "0.82%",
+              "MemUsage": "65.16MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.64%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.5MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.32%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.81MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095020.182362,
+          "locks": 0,
+          "connections": 14,
+          "jobs_bytes": 540672,
+          "attempts_bytes": 286720,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.272015,
+              "running": 1,
+              "done": 413
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 54
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.019581042,
+          "relay_db_pool_waits_total": 2.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.058578957,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.067577251,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 51.62,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.17%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.73MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "12.97%",
+              "MemPerc": "0.82%",
+              "MemUsage": "65.45MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "5.79%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.25MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "4.11%",
+              "MemPerc": "0.18%",
+              "MemUsage": "14.16MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095025.557894,
+          "locks": 0,
+          "connections": 14,
+          "jobs_bytes": 565248,
+          "attempts_bytes": 311296,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.651768,
+              "running": 1,
+              "done": 456
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 59
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.019581042,
+          "relay_db_pool_waits_total": 2.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.058578957,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.067577251,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 56.99,
+          "cpu_memory": [
+            {
+              "CPUPerc": "0.99%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.07MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "10.44%",
+              "MemPerc": "0.83%",
+              "MemUsage": "65.51MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "2.97%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.22MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.37%",
+              "MemPerc": "0.18%",
+              "MemUsage": "14MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095043.231314,
+          "locks": 0,
+          "connections": 14,
+          "jobs_bytes": 696320,
+          "attempts_bytes": 401408,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.825176,
+              "running": 0,
+              "done": 599
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 78
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.019581042,
+          "relay_db_pool_waits_total": 2.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.05455971,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.055359999,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 74.66,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.01%",
+              "MemPerc": "0.14%",
+              "MemUsage": "10.93MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "9.67%",
+              "MemPerc": "0.82%",
+              "MemUsage": "64.7MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "4.26%",
+              "MemPerc": "0.14%",
+              "MemUsage": "11.4MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.45%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.46MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095048.700558,
+          "locks": 0,
+          "connections": 14,
+          "jobs_bytes": 720896,
+          "attempts_bytes": 401408,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.045654,
+              "running": 0,
+              "done": 643
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.045587,
+              "running": 0,
+              "done": 83
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.019581042,
+          "relay_db_pool_waits_total": 2.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.05455971,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.055359999,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 80.15,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.45%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.98MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "11.07%",
+              "MemPerc": "0.82%",
+              "MemUsage": "65.44MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.64%",
+              "MemPerc": "0.14%",
+              "MemUsage": "11.28MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "5.19%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.1MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095054.424117,
+          "locks": 0,
+          "connections": 7,
+          "jobs_bytes": 770048,
+          "attempts_bytes": 401408,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.767774,
+              "running": 2,
+              "done": 687
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 89
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.025689583,
+          "relay_db_pool_waits_total": 3.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.064820586,
+              "relay_db_pool_waits_total": 7.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.073831958,
+              "relay_db_pool_waits_total": 8.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 85.87,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.00%",
+              "MemPerc": "0.14%",
+              "MemUsage": "11.4MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "11.03%",
+              "MemPerc": "0.70%",
+              "MemUsage": "55.89MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "7.06%",
+              "MemPerc": "0.13%",
+              "MemUsage": "10.69MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.39%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.82MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095059.162419,
+          "locks": 0,
+          "connections": 12,
+          "jobs_bytes": 794624,
+          "attempts_bytes": 401408,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 5.132994,
+              "running": 2,
+              "done": 725
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.505315,
+              "running": 0,
+              "done": 93
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.070076125,
+          "relay_db_pool_waits_total": 4.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.085024752,
+              "relay_db_pool_waits_total": 9.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.105126749,
+              "relay_db_pool_waits_total": 10.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 90.6,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.89%",
+              "MemPerc": "0.14%",
+              "MemUsage": "11.45MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "12.27%",
+              "MemPerc": "0.75%",
+              "MemUsage": "59.23MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "5.39%",
+              "MemPerc": "0.14%",
+              "MemUsage": "11.3MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "6.32%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.68MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095064.510708,
+          "locks": 0,
+          "connections": 12,
+          "jobs_bytes": 794624,
+          "attempts_bytes": 401408,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.855635,
+              "running": 0,
+              "done": 769
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 99
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.070076125,
+          "relay_db_pool_waits_total": 4.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.085024752,
+              "relay_db_pool_waits_total": 9.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.105126749,
+              "relay_db_pool_waits_total": 10.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 95.95,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.21%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.43MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "10.18%",
+              "MemPerc": "0.76%",
+              "MemUsage": "60.23MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.40%",
+              "MemPerc": "0.14%",
+              "MemUsage": "11.38MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.35%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.2MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095069.124374,
+          "locks": 0,
+          "connections": 12,
+          "jobs_bytes": 811008,
+          "attempts_bytes": 401408,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.466529,
+              "running": 0,
+              "done": 806
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.467695,
+              "running": 0,
+              "done": 103
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.070076125,
+          "relay_db_pool_waits_total": 4.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 1.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.085024752,
+              "relay_db_pool_waits_total": 9.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.105126749,
+              "relay_db_pool_waits_total": 10.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 100.56,
+          "cpu_memory": [
+            {
+              "CPUPerc": "3.36%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.56MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "10.38%",
+              "MemPerc": "0.76%",
+              "MemUsage": "60.14MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "4.93%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.9MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "4.06%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.96MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095074.507894,
+          "locks": 0,
+          "connections": 12,
+          "jobs_bytes": 819200,
+          "attempts_bytes": 409600,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.853105,
+              "running": 0,
+              "done": 849
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 109
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.070076125,
+          "relay_db_pool_waits_total": 4.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.085024752,
+              "relay_db_pool_waits_total": 9.0
+            },
+            {
+              "relay_db_pool_acquired": 3.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.105126749,
+              "relay_db_pool_waits_total": 10.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 105.96,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.00%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.88MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "9.87%",
+              "MemPerc": "0.76%",
+              "MemUsage": "60.25MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.50%",
+              "MemPerc": "0.14%",
+              "MemUsage": "11.25MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.37%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.64MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095079.066076,
+          "locks": 0,
+          "connections": 12,
+          "jobs_bytes": 843776,
+          "attempts_bytes": 409600,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.410064,
+              "running": 1,
+              "done": 885
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.40995,
+              "running": 0,
+              "done": 113
+            }
+          },
+          "relay_db_pool_acquired": 2.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.070076125,
+          "relay_db_pool_waits_total": 4.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.085024752,
+              "relay_db_pool_waits_total": 9.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.105126749,
+              "relay_db_pool_waits_total": 10.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 110.51,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.56%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.71MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "16.93%",
+              "MemPerc": "0.79%",
+              "MemUsage": "62.77MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "5.16%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.99MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.44%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.45MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095084.455686,
+          "locks": 0,
+          "connections": 13,
+          "jobs_bytes": 860160,
+          "attempts_bytes": 417792,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.797788,
+              "running": 1,
+              "done": 928
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 119
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.070076125,
+          "relay_db_pool_waits_total": 4.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.092653877,
+              "relay_db_pool_waits_total": 10.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.105126749,
+              "relay_db_pool_waits_total": 10.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 115.89,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.07%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.86MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "7.65%",
+              "MemPerc": "0.79%",
+              "MemUsage": "62.93MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.82%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.05MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "7.05%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.23MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095090.517679,
+          "locks": 0,
+          "connections": 13,
+          "jobs_bytes": 876544,
+          "attempts_bytes": 442368,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.608125,
+              "running": 0,
+              "done": 977
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 125
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.070076125,
+          "relay_db_pool_waits_total": 4.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 121.95,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.38%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.12MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "14.29%",
+              "MemPerc": "0.76%",
+              "MemUsage": "60.69MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "4.71%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.52MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.40%",
+              "MemPerc": "0.10%",
+              "MemUsage": "7.633MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095096.515359,
+          "locks": 0,
+          "connections": 16,
+          "jobs_bytes": 901120,
+          "attempts_bytes": 458752,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.326329,
+              "running": 1,
+              "done": 1024
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 131
+            }
+          },
+          "relay_db_pool_acquired": 0.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.479127041,
+          "relay_db_pool_waits_total": 7.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 127.99,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.46%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.95MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "8.48%",
+              "MemPerc": "0.88%",
+              "MemUsage": "69.48MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "4.34%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.06MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "4.08%",
+              "MemPerc": "0.10%",
+              "MemUsage": "8.133MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095101.672887,
+          "locks": 0,
+          "connections": 16,
+          "jobs_bytes": 966656,
+          "attempts_bytes": 458752,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.51854,
+              "running": 1,
+              "done": 1067
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.018871,
+              "running": 1,
+              "done": 137
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.479127041,
+          "relay_db_pool_waits_total": 7.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 133.12,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.39%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.99MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "16.50%",
+              "MemPerc": "0.88%",
+              "MemUsage": "70.16MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "6.76%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.98MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "6.29%",
+              "MemPerc": "0.12%",
+              "MemUsage": "9.148MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095107.039251,
+          "locks": 0,
+          "connections": 16,
+          "jobs_bytes": 1007616,
+          "attempts_bytes": 466944,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.881857,
+              "running": 0,
+              "done": 1110
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 143
+            }
+          },
+          "relay_db_pool_acquired": 3.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.479127041,
+          "relay_db_pool_waits_total": 7.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 3.0,
+          "elapsed_seconds": 138.66,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.58%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.78MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "12.02%",
+              "MemPerc": "0.89%",
+              "MemUsage": "70.58MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "4.48%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.73MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.69%",
+              "MemPerc": "0.12%",
+              "MemUsage": "9.246MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095112.649847,
+          "locks": 0,
+          "connections": 16,
+          "jobs_bytes": 1073152,
+          "attempts_bytes": 491520,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.240984,
+              "running": 0,
+              "done": 1155
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 148
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.479127041,
+          "relay_db_pool_waits_total": 7.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 144.1,
+          "cpu_memory": [
+            {
+              "CPUPerc": "3.04%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.76MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "14.98%",
+              "MemPerc": "0.90%",
+              "MemUsage": "71.78MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "4.29%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.85MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "5.56%",
+              "MemPerc": "0.12%",
+              "MemUsage": "9.508MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095118.189999,
+          "locks": 0,
+          "connections": 16,
+          "jobs_bytes": 1089536,
+          "attempts_bytes": 491520,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.782655,
+              "running": 1,
+              "done": 1199
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 154
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.479127041,
+          "relay_db_pool_waits_total": 7.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 149.64,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.45%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.52MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "10.75%",
+              "MemPerc": "0.90%",
+              "MemUsage": "71.79MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "4.20%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.36MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "11.97%",
+              "MemPerc": "0.12%",
+              "MemUsage": "9.586MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095123.564,
+          "locks": 0,
+          "connections": 16,
+          "jobs_bytes": 1114112,
+          "attempts_bytes": 524288,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.031946,
+              "running": 1,
+              "done": 1243
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 159
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.479127041,
+          "relay_db_pool_waits_total": 7.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 1.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 155.02,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.21%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.02MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "10.57%",
+              "MemPerc": "0.90%",
+              "MemUsage": "71.78MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "5.04%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.54MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "4.08%",
+              "MemPerc": "0.11%",
+              "MemUsage": "8.527MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095129.118412,
+          "locks": 0,
+          "connections": 16,
+          "jobs_bytes": 1130496,
+          "attempts_bytes": 565248,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.459593,
+              "running": 0,
+              "done": 1287
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.45937,
+              "running": 0,
+              "done": 164
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.479127041,
+          "relay_db_pool_waits_total": 7.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 160.55,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.80%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.55MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "11.71%",
+              "MemPerc": "0.91%",
+              "MemUsage": "72.34MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.14%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.53MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "5.95%",
+              "MemPerc": "0.11%",
+              "MemUsage": "8.945MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095134.467528,
+          "locks": 0,
+          "connections": 16,
+          "jobs_bytes": 1146880,
+          "attempts_bytes": 565248,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.810294,
+              "running": 0,
+              "done": 1330
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 170
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.479127041,
+          "relay_db_pool_waits_total": 7.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 3.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 165.9,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.08%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.79MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "11.38%",
+              "MemPerc": "0.91%",
+              "MemUsage": "72.48MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.76%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.31MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.53%",
+              "MemPerc": "0.12%",
+              "MemUsage": "9.484MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095139.115551,
+          "locks": 0,
+          "connections": 16,
+          "jobs_bytes": 1163264,
+          "attempts_bytes": 565248,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.457638,
+              "running": 0,
+              "done": 1367
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.460704,
+              "running": 0,
+              "done": 174
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.479127041,
+          "relay_db_pool_waits_total": 7.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 170.55,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.03%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.57MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "6.77%",
+              "MemPerc": "0.91%",
+              "MemUsage": "72.13MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.90%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.89MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.91%",
+              "MemPerc": "0.11%",
+              "MemUsage": "8.664MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095144.492291,
+          "locks": 0,
+          "connections": 16,
+          "jobs_bytes": 1179648,
+          "attempts_bytes": 565248,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.835523,
+              "running": 0,
+              "done": 1410
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 180
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.479127041,
+          "relay_db_pool_waits_total": 7.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 175.93,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.36%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.57MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "7.91%",
+              "MemPerc": "0.91%",
+              "MemUsage": "72.49MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.27%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.77MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "4.55%",
+              "MemPerc": "0.11%",
+              "MemUsage": "9.027MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095151.382615,
+          "locks": 0,
+          "connections": 19,
+          "jobs_bytes": 1277952,
+          "attempts_bytes": 573440,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.129988,
+              "running": 1,
+              "done": 1463
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.119476,
+              "running": 1,
+              "done": 186
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.73893138,
+          "relay_db_pool_waits_total": 41.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 182.81,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.04%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.82MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "11.79%",
+              "MemPerc": "1.01%",
+              "MemUsage": "79.81MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "6.43%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.22MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.45%",
+              "MemPerc": "0.11%",
+              "MemUsage": "8.91MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095156.733144,
+          "locks": 0,
+          "connections": 19,
+          "jobs_bytes": 1294336,
+          "attempts_bytes": 581632,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.579645,
+              "running": 0,
+              "done": 1508
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 193
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.73893138,
+          "relay_db_pool_waits_total": 41.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 188.17,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.30%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.13MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "11.60%",
+              "MemPerc": "1.01%",
+              "MemUsage": "79.87MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.70%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.38MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "4.22%",
+              "MemPerc": "0.11%",
+              "MemUsage": "9.094MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095162.118214,
+          "locks": 0,
+          "connections": 19,
+          "jobs_bytes": 1318912,
+          "attempts_bytes": 581632,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.962966,
+              "running": 0,
+              "done": 1552
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 199
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.73893138,
+          "relay_db_pool_waits_total": 41.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 1.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 193.56,
+          "cpu_memory": [
+            {
+              "CPUPerc": "3.15%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.16MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "8.06%",
+              "MemPerc": "1.01%",
+              "MemUsage": "79.77MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.60%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.9MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "5.39%",
+              "MemPerc": "0.12%",
+              "MemUsage": "9.129MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095167.514105,
+          "locks": 0,
+          "connections": 19,
+          "jobs_bytes": 1343488,
+          "attempts_bytes": 598016,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.112577,
+              "running": 0,
+              "done": 1595
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 204
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.73893138,
+          "relay_db_pool_waits_total": 41.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 198.95,
+          "cpu_memory": [
+            {
+              "CPUPerc": "3.79%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.83MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "11.32%",
+              "MemPerc": "1.01%",
+              "MemUsage": "80.31MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "4.77%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.55MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.52%",
+              "MemPerc": "0.12%",
+              "MemUsage": "9.227MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095172.864213,
+          "locks": 0,
+          "connections": 19,
+          "jobs_bytes": 1376256,
+          "attempts_bytes": 614400,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.458339,
+              "running": 0,
+              "done": 1638
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 210
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.73893138,
+          "relay_db_pool_waits_total": 41.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 1.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 204.31,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.27%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.89MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "8.86%",
+              "MemPerc": "1.01%",
+              "MemUsage": "80.11MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.12%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.3MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.64%",
+              "MemPerc": "0.11%",
+              "MemUsage": "9.105MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095178.37655,
+          "locks": 0,
+          "connections": 19,
+          "jobs_bytes": 1376256,
+          "attempts_bytes": 614400,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.971508,
+              "running": 0,
+              "done": 1682
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 215
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.73893138,
+          "relay_db_pool_waits_total": 41.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 209.81,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.59%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.68MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "9.59%",
+              "MemPerc": "1.01%",
+              "MemUsage": "80.31MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "4.94%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.14MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.77%",
+              "MemPerc": "0.12%",
+              "MemUsage": "9.77MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095183.785758,
+          "locks": 0,
+          "connections": 19,
+          "jobs_bytes": 1392640,
+          "attempts_bytes": 622592,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.127438,
+              "running": 1,
+              "done": 1725
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 221
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.73893138,
+          "relay_db_pool_waits_total": 41.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 1.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 215.26,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.47%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.77MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "9.09%",
+              "MemPerc": "1.00%",
+              "MemUsage": "79.59MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "4.35%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.64MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.94%",
+              "MemPerc": "0.12%",
+              "MemUsage": "9.375MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095189.115567,
+          "locks": 0,
+          "connections": 19,
+          "jobs_bytes": 1400832,
+          "attempts_bytes": 622592,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.462138,
+              "running": 0,
+              "done": 1768
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.46257,
+              "running": 0,
+              "done": 225
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.73893138,
+          "relay_db_pool_waits_total": 41.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 220.55,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.95%",
+              "MemPerc": "0.15%",
+              "MemUsage": "11.82MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "11.35%",
+              "MemPerc": "1.01%",
+              "MemUsage": "80.25MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.55%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.12MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "4.67%",
+              "MemPerc": "0.11%",
+              "MemUsage": "8.711MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095194.481784,
+          "locks": 0,
+          "connections": 19,
+          "jobs_bytes": 1417216,
+          "attempts_bytes": 622592,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.824372,
+              "running": 0,
+              "done": 1811
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 231
+            }
+          },
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.73893138,
+          "relay_db_pool_waits_total": 41.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 2.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 225.93,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.00%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.31MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "11.86%",
+              "MemPerc": "1.02%",
+              "MemUsage": "81.04MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "4.72%",
+              "MemPerc": "0.16%",
+              "MemUsage": "13.06MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.76%",
+              "MemPerc": "0.11%",
+              "MemUsage": "9.055MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095199.256107,
+          "locks": 0,
+          "connections": 19,
+          "jobs_bytes": 1425408,
+          "attempts_bytes": 622592,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 0.601285,
+              "running": 0,
+              "done": 1849
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.600112,
+              "running": 0,
+              "done": 235
+            }
+          },
+          "relay_db_pool_acquired": 2.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.73893138,
+          "relay_db_pool_waits_total": 41.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": 230.76,
+          "cpu_memory": [
+            {
+              "CPUPerc": "1.29%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.12MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "8.77%",
+              "MemPerc": "1.02%",
+              "MemUsage": "80.76MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "3.04%",
+              "MemPerc": "0.16%",
+              "MemUsage": "12.34MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.94%",
+              "MemPerc": "0.12%",
+              "MemUsage": "9.582MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        },
+        {
+          "db_epoch": 1797095204.710693,
+          "locks": 0,
+          "connections": 19,
+          "jobs_bytes": 1507328,
+          "attempts_bytes": 712704,
+          "tenants": {
+            "asymmetric0": {
+              "oldest_outstanding_s": 1.057071,
+              "running": 2,
+              "done": 1892
+            },
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.055415,
+              "running": 1,
+              "done": 241
+            }
+          },
+          "relay_db_pool_acquired": 0.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.73893138,
+          "relay_db_pool_waits_total": 41.0,
+          "workers": [
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077151167,
+              "relay_db_pool_waits_total": 5.0
+            },
+            {
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.070396457,
+              "relay_db_pool_waits_total": 5.0
+            }
+          ],
+          "active_handlers": 1.0,
+          "elapsed_seconds": 236.15,
+          "cpu_memory": [
+            {
+              "CPUPerc": "2.47%",
+              "MemPerc": "0.15%",
+              "MemUsage": "12.26MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-api-1"
+            },
+            {
+              "CPUPerc": "9.90%",
+              "MemPerc": "1.03%",
+              "MemUsage": "81.39MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-db-1"
+            },
+            {
+              "CPUPerc": "2.95%",
+              "MemPerc": "0.17%",
+              "MemUsage": "13.12MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-1"
+            },
+            {
+              "CPUPerc": "3.24%",
+              "MemPerc": "0.12%",
+              "MemUsage": "9.797MiB / 7.748GiB",
+              "Name": "relay-bench-488845575475-worker-2"
+            }
+          ]
+        }
+      ],
+      "results": [
+        {
+          "status": {
+            "201": 1920
+          },
+          "retried_503": 0,
+          "admissions_s": 8.0,
+          "enqueue_ms": [
+            4.96,
+            10.722,
+            200.028
+          ],
+          "completion_s": 8.00223529105797,
+          "longest_completion_gap_s": 1.748929,
+          "first_attempt_ms": [
+            53.5595,
+            57.326699999999995,
+            79.86331999999963
+          ],
+          "eligible_wait_ms": [
+            5.9955,
+            18.55145,
+            73.31748999999995
+          ],
+          "wait_ms": [
+            6.9295,
+            1004.18245,
+            1016.49765
+          ],
+          "e2e_ms": [
+            61.314,
+            1059.3977499999999,
+            1071.96768
+          ],
+          "slowest_claims": [
+            {
+              "submitted_s": 61.621,
+              "delay_seconds": 0,
+              "eligible_ms": 1609.93
+            },
+            {
+              "submitted_s": 61.747,
+              "delay_seconds": 0,
+              "eligible_ms": 1494.8
+            },
+            {
+              "submitted_s": 61.873,
+              "delay_seconds": 0,
+              "eligible_ms": 1368.86
+            },
+            {
+              "submitted_s": 61.998,
+              "delay_seconds": 0,
+              "eligible_ms": 1247.15
+            },
+            {
+              "submitted_s": 62.126,
+              "delay_seconds": 0,
+              "eligible_ms": 1175.86
+            },
+            {
+              "submitted_s": 62.248,
+              "delay_seconds": 0,
+              "eligible_ms": 1054.5
+            },
+            {
+              "submitted_s": 61.249,
+              "delay_seconds": 1,
+              "eligible_ms": 1052.56
+            },
+            {
+              "submitted_s": 62.372,
+              "delay_seconds": 0,
+              "eligible_ms": 990.13
+            },
+            {
+              "submitted_s": 62.625,
+              "delay_seconds": 0,
+              "eligible_ms": 737.12
+            },
+            {
+              "submitted_s": 62.748,
+              "delay_seconds": 0,
+              "eligible_ms": 615.08
+            },
+            {
+              "submitted_s": 62.873,
+              "delay_seconds": 0,
+              "eligible_ms": 488.54
+            },
+            {
+              "submitted_s": 63.002,
+              "delay_seconds": 0,
+              "eligible_ms": 362.36
+            }
+          ]
+        },
+        {
+          "status": {
+            "201": 240
+          },
+          "retried_503": 0,
+          "admissions_s": 1.0,
+          "enqueue_ms": [
+            4.823,
+            11.295,
+            342.553
+          ],
+          "completion_s": 1.003994076685946,
+          "longest_completion_gap_s": 2.303011,
+          "first_attempt_ms": [
+            53.394,
+            57.154599999999995,
+            91.37856999999971
+          ],
+          "eligible_wait_ms": [
+            6.934,
+            18.842299999999998,
+            91.61679999999956
+          ],
+          "wait_ms": [
+            8.8215,
+            1006.5622,
+            1015.3034399999999
+          ],
+          "e2e_ms": [
+            62.769,
+            1060.14435,
+            1069.6603599999999
+          ],
+          "slowest_claims": [
+            {
+              "submitted_s": 61.991,
+              "delay_seconds": 0,
+              "eligible_ms": 1301.47
+            },
+            {
+              "submitted_s": 62.993,
+              "delay_seconds": 0,
+              "eligible_ms": 360.96
+            },
+            {
+              "submitted_s": 182.596,
+              "delay_seconds": 0,
+              "eligible_ms": 103.27
+            },
+            {
+              "submitted_s": 127.474,
+              "delay_seconds": 0,
+              "eligible_ms": 73.39
+            },
+            {
+              "submitted_s": 182.584,
+              "delay_seconds": 0,
+              "eligible_ms": 61.02
+            },
+            {
+              "submitted_s": 53.988,
+              "delay_seconds": 0,
+              "eligible_ms": 21.21
+            },
+            {
+              "submitted_s": 69.988,
+              "delay_seconds": 1,
+              "eligible_ms": 20.44
+            },
+            {
+              "submitted_s": 7.994,
+              "delay_seconds": 0,
+              "eligible_ms": 20.35
+            },
+            {
+              "submitted_s": 88.991,
+              "delay_seconds": 0,
+              "eligible_ms": 19.7
+            },
+            {
+              "submitted_s": 45.99,
+              "delay_seconds": 0,
+              "eligible_ms": 19.58
+            },
+            {
+              "submitted_s": 218.986,
+              "delay_seconds": 0,
+              "eligible_ms": 19.13
+            },
+            {
+              "submitted_s": 202.99,
+              "delay_seconds": 0,
+              "eligible_ms": 18.98
+            }
+          ]
+        }
+      ],
+      "expired_attempts": 1
+    }
+  ]
+}

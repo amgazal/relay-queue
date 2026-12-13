@@ -215,3 +215,44 @@ func TestScheduleAdmission(t *testing.T) {
 	_, err = s.Create(application.WithID(ctx, owner), first.Input)
 	check(t, err)
 }
+
+func TestResumesShareAdmissionLock(t *testing.T) {
+	p, s, first := fixture(t)
+	ctx := t.Context()
+	second, err := s.Create(ctx, first.Input)
+	check(t, err)
+	for _, id := range []string{first.ID, second.ID} {
+		_, err = s.Disable(ctx, id)
+		check(t, err)
+	}
+	_, err = p.Exec(ctx, "UPDATE applications SET submissions_per_minute=1")
+	check(t, err)
+	results := make(chan error, 2)
+	for _, id := range []string{first.ID, second.ID} {
+		go func() { _, e := s.Change(ctx, id, "", true); results <- e }()
+	}
+	a, b := <-results, <-results
+	if !(a == nil && b == queue.ErrCapacity || a == queue.ErrCapacity && b == nil) {
+		t.Fatal(a, b)
+	}
+}
+
+func TestWebhookOccurrenceIDs(t *testing.T) {
+	p, s, first := fixture(t)
+	ctx := t.Context()
+	_, err := p.Exec(ctx, `UPDATE schedules SET kind='webhook.deliver',payload='{"event_id":"$occurrence"}'`)
+	check(t, err)
+	for i := range 2 {
+		force(t, p, first.ID, time.Now().UTC().Add(-time.Duration(i+1)*time.Hour))
+		ok, err := s.Dispatch(ctx)
+		check(t, err)
+		if !ok {
+			t.Fatal("missing occurrence")
+		}
+	}
+	var n int
+	check(t, p.QueryRow(ctx, "SELECT count(distinct (payload->>'event_id')::uuid) FROM jobs WHERE schedule_id=$1", first.ID).Scan(&n))
+	if n != 2 {
+		t.Fatal(n)
+	}
+}

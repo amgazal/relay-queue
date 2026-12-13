@@ -46,13 +46,14 @@ func WithMetrics(pool *pgxpool.Pool, m *metrics.Metrics) *Queue {
 }
 
 type Submission struct {
-	Queue          string
-	Kind           string
-	Payload        json.RawMessage
-	Priority       int32
-	ScheduledAt    *time.Time
-	MaxAttempts    int32 // Zero selects five attempts.
-	IdempotencyKey *string
+	RetryInitial, RetryMax int32
+	Queue                  string
+	Kind                   string
+	Payload                json.RawMessage
+	Priority               int32
+	ScheduledAt            *time.Time
+	MaxAttempts            int32 // Zero selects five attempts.
+	IdempotencyKey         *string
 }
 
 type Job struct {
@@ -130,6 +131,15 @@ func SubmitTx(ctx context.Context, tx pgx.Tx, s Submission, delay int32, limit i
 	if strings.TrimSpace(s.Kind) == "" || !json.Valid(s.Payload) || s.MaxAttempts < 0 || (s.IdempotencyKey != nil && strings.TrimSpace(*s.IdempotencyKey) == "") {
 		return Job{}, false, ErrInvalid
 	}
+	if s.RetryInitial == 0 {
+		s.RetryInitial = 1
+	}
+	if s.RetryMax == 0 {
+		s.RetryMax = 300
+	}
+	if s.RetryInitial < 1 || s.RetryMax < s.RetryInitial || s.RetryMax > 3600 {
+		return Job{}, false, ErrInvalid
+	}
 	if s.MaxAttempts == 0 {
 		s.MaxAttempts = 5
 	}
@@ -141,9 +151,9 @@ func SubmitTx(ctx context.Context, tx pgx.Tx, s Submission, delay int32, limit i
 	if s.Queue == "" {
 		s.Queue = "default"
 	}
-	args := []any{s.Kind, s.Payload, s.Priority, s.ScheduledAt, s.MaxAttempts, s.IdempotencyKey, delay, application.ID(ctx), s.Queue}
-	err := tx.QueryRow(ctx, `INSERT INTO jobs AS j(kind,payload,priority,requested_at,available_at,max_attempts,idempotency_key,delay_seconds,application_id,queue_name)
- VALUES($1,$2,$3,$4,coalesce($4,now()+$7::integer * interval '1 second'),$5,$6,$7,$8,$9) ON CONFLICT(application_id,idempotency_key) DO NOTHING RETURNING `+fields, args...).Scan(j.columns()...)
+	args := []any{s.Kind, s.Payload, s.Priority, s.ScheduledAt, s.MaxAttempts, s.IdempotencyKey, delay, application.ID(ctx), s.Queue, s.RetryInitial, s.RetryMax}
+	err := tx.QueryRow(ctx, `INSERT INTO jobs AS j(kind,payload,priority,requested_at,available_at,max_attempts,idempotency_key,delay_seconds,application_id,queue_name,retry_initial_seconds,retry_max_seconds)
+ VALUES($1,$2,$3,$4,coalesce($4,now()+$7::integer * interval '1 second'),$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(application_id,idempotency_key) DO NOTHING RETURNING `+fields, args...).Scan(j.columns()...)
 	if err == nil {
 		return j, true, checkCapacity(ctx, tx, limit)
 	}
@@ -152,7 +162,7 @@ func SubmitTx(ctx context.Context, tx pgx.Tx, s Submission, delay int32, limit i
 	}
 	// A fresh READ COMMITTED snapshot sees the winning insert after a concurrent conflict.
 	var same bool
-	err = tx.QueryRow(ctx, `SELECT `+fields+`,kind=$1 AND payload=$2 AND priority=$3 AND requested_at IS NOT DISTINCT FROM $4 AND coalesce(original_max_attempts,max_attempts)=$5 AND delay_seconds=$7 AND queue_name=$9
+	err = tx.QueryRow(ctx, `SELECT `+fields+`,kind=$1 AND payload=$2 AND priority=$3 AND requested_at IS NOT DISTINCT FROM $4 AND coalesce(original_max_attempts,max_attempts)=$5 AND delay_seconds=$7 AND queue_name=$9 AND retry_initial_seconds=$10 AND retry_max_seconds=$11
  FROM jobs j WHERE idempotency_key=$6 AND application_id=$8`, args...).Scan(append(j.columns(), &same)...)
 	if err == nil && !same {
 		return Job{}, false, ErrConflict
@@ -268,7 +278,10 @@ func (q *Queue) fail(ctx context.Context, o Ownership, message string, allowRetr
 
 // Equal jitter chooses between half and all of a capped exponential delay.
 func retryDelay(n int32, sample float64) time.Duration {
-	ceiling := min(5*time.Minute, time.Second<<min(max(n-1, 0), 9))
+	return backoff(n, 1, 300, sample)
+}
+func backoff(n, initial, maximum int32, sample float64) time.Duration {
+	ceiling := time.Second * time.Duration(min(maximum, initial<<min(max(n-1, 0), 12)))
 	return ceiling/2 + time.Duration(math.Floor(float64(ceiling/2)*sample))
 }
 
@@ -287,7 +300,11 @@ func finish(ctx context.Context, tx pgx.Tx, o Ownership, n int32, retry bool, ou
 		state = "dead"
 		if retry {
 			state = "queued"
-			delay = retryDelay(n, rand.Float64())
+			var initial, maximum int32
+			if err := tx.QueryRow(ctx, "SELECT retry_initial_seconds,retry_max_seconds FROM jobs WHERE id=$1", o.JobID).Scan(&initial, &maximum); err != nil {
+				return err
+			}
+			delay = backoff(n, initial, maximum, rand.Float64())
 		}
 	}
 	_, err = tx.Exec(ctx, `UPDATE jobs SET state=$2,lease_owner=NULL,lock_token=NULL,lease_expires_at=NULL,updated_at=clock_timestamp(),

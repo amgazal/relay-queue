@@ -25,7 +25,7 @@ Example request:
 Example creation response (201):
 
 ```json
-{"id":"14fb7078-456a-49a7-a143-a687464bcb8f","type":"demo.wait","status":"queued","priority":0,"attempt_count":0,"max_attempts":5,"scheduled_at":"2026-11-17T15:00:10Z"}
+{"id":"14fb7078-456a-49a7-a143-a687464bcb8f","type":"demo.wait","queue":"default","status":"queued","priority":0,"attempt_count":0,"max_attempts":5,"scheduled_at":"2026-11-17T15:00:10Z"}
 ```
 
 The Location header points to the job. Identical replays receive HTTP 200 and current metadata. Changing a submission parameter with the same key returns 409. The original relative delay and original attempt budget are used for comparison across retries.
@@ -55,7 +55,7 @@ Send an empty body. Both return the updated job detail on success (200), 404 for
 
 `GET /v1/stats` returns application-scoped counts for all five states, queue_depth (all queued jobs including delayed jobs), running and dead counts, oldest_queued_age_seconds (since creation, null if empty), and completions_last_60s (successful completions during the trailing minute). All metrics come from a single database snapshot.
 
-`GET /healthz` returns 200 with `{"status":"alive"}`. `GET /readyz` returns 200 with `{"status":"ready"}` when the PostgreSQL session is writable, the migration ledger matches versions 1–6 and core relations resolve. Failure or a timeout after one second returns 503. Both probes are public.
+`GET /healthz` returns 200 with `{"status":"alive"}`. `GET /readyz` returns 200 with `{"status":"ready"}` when the PostgreSQL session is writable, the migration ledger matches versions 1–7 and core relations resolve. Failure or a timeout after one second returns 503. Both probes are public.
 
 ## Admission and errors
 
@@ -102,7 +102,7 @@ Example creation request:
 Example response:
 
 ```json
-{"name":"Weekday report","cron":"0 9 * * MON-FRI","type":"demo.sleep","payload":{},"id":"14fb7078-456a-49a7-a143-a687464bcb8f","enabled":true,"next_run":"2026-11-18T09:00:00Z","created_at":"2026-11-17T15:00:00Z","updated_at":"2026-11-17T15:00:00Z"}
+{"name":"Weekday report","cron":"0 9 * * MON-FRI","type":"demo.sleep","payload":{},"queue":"default","id":"14fb7078-456a-49a7-a143-a687464bcb8f","enabled":true,"next_run":"2026-11-18T09:00:00Z","created_at":"2026-11-17T15:00:00Z","updated_at":"2026-11-17T15:00:00Z"}
 ```
 
 The four fields shown are required. An optional queue field defaults to default and is inherited by each occurrence. Name and type are nonblank strings of up to 128 UTF-8 bytes. Payload can be any PostgreSQL jsonb value, including null. The existing 1 MiB body limit, strict field validation, JSON errors, and UUID validation apply. Schedules store and return the payload to authenticated clients. A disabled schedule retains its last planned next_run for inspection.
@@ -110,3 +110,17 @@ The four fields shown are required. An optional queue field defaults to default 
 Cron expressions (up to 256 bytes) use minute, hour, day of month, month, and day of week in order. The parser supports wildcards, lists, ranges, steps, and standard three-letter month and weekday names. Sunday is 0. When both day fields are restricted, either may match. Seconds, descriptors such as `@daily`, question marks and time-zone overrides are rejected. Creation requires a calculable future match.
 
 Every accepted occurrence uses one job slot under the active-job limit. A full queue defers dispatch. Overdue schedules submit their oldest outstanding occurrence once and skip intermediate matches up to dispatch time. Generated jobs use priority zero and five maximum attempts. Future dispatch requires a running API process; execution requires a worker registered for the job type.
+
+## Console and CLI extensions
+
+The [OpenAPI 3.1 contract](openapi.json) covers the public application operations and incoming webhook format. The studio uses port 8180, the original local Compose API uses 8080. The console on 4180 provides an expandable reference and a same-origin interface. The API remains independently usable.
+
+- Job lists additionally accept exact id and schedule_id plus created_from, created_to, scheduled_from and scheduled_to. Use RFC3339 instants. Lower bounds are inclusive, upper exclusive. Scheduled filters compare current eligibility, including retry backoff. Pass the same filters with the next cursor. Application scope always comes from authentication.
+- Detail and list entries include retry_initial_seconds and retry_max_seconds, optional lease_expires_at and optional schedule_id and occurrence_at. No claim token is returned. GET /v1/jobs/{id}/attempts shows the newest 50 in descending order. Set before to the lowest attempt number for older rows. Only known failure categories are shown. Payload shape and bytes use PostgreSQL jsonb text, with a limited event UUID or demo duration preview. Original job detail last_error is retained for compatibility. Treat it and schedule payloads as sensitive.
+- GET /v1/overview?range=1h accepts 1h, 24h and 7d. Twelve equal UTC buckets count successful completions. Retry attempts are starts numbered above one. Failure and expiry counts are outcomes of starts inside the window. Execution averages finished attempts. Queue wait averages first starts minus creation and relative delay, clipped at zero. Empty averages are null. Queues show up to 50 routes by current pending depth. Counts from /stats and /overview are separate snapshots.
+- PATCH /v1/schedules/{id} accepts only a cron replacement and recomputes the next future tick without enabling a paused schedule. POST /v1/schedules/{id}/resume skips missed paused ticks. Enabled capacity is checked under the same application lock as creation. Resumption creates no schedule row. A running dispatch can win the schedule row lock first. A scheduled webhook with the literal event_id "$occurrence" derives a stable UUID from the schedule UUID and UTC due instant. Fixed IDs retain the original behavior.
+- GET /observer is a separate optional read-only endpoint, omitted from the public contract. Set RELAY_OBSERVER_TOKEN or its file source to an independent random value of at least 32 characters. It is disabled by default. It lists up to 100 recently created applications, aggregate workload and unrevoked key counts. It never issues credentials or permits application impersonation. The studio console separately probes its configured private worker only after successful observer authorization.
+
+### Retry policy
+
+Migration 007 adds retry_initial_seconds (default 1) and retry_max_seconds (default 300). For immediate and delayed submissions use integers with 1 ≤ initial ≤ maximum ≤ 3600. They participate in idempotency comparisons. Schedule occurrences use defaults. On a retryable failure or expired lease with remaining attempts, the ceiling is the lesser of the cap and the base doubled for each preceding attempt. Relay samples between half the ceiling and the ceiling. Thus the first default delay is 0.5–1 second. Jitter spreads concurrent retries. Worker and webhook deadlines are independent operator settings. A permanent error stops automatic retries immediately. A manual retry increments the budget by one, keeps numbering and never resets the original replay comparison. A permanent error can leave unused attempts. A failed manual attempt may still have budget available if the later failure is transient.

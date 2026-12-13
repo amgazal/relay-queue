@@ -1,0 +1,194 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+const base = 'http://127.0.0.1:4180',
+  app = 'http://127.0.0.1:4181';
+const key = name => readFileSync('../.local/' + name, 'utf8').trim();
+const cli = (...args) => JSON.parse(execFileSync('../relay', [...args, '--json'], {
+  env: {
+    ...process.env,
+    RELAY_URL: 'http://127.0.0.1:8180',
+    RELAY_API_KEY_FILE: '../.local/sandbox'
+  }
+}));
+const button = (p, name) => p.getByRole('button', {
+  name,
+  exact: true
+});
+async function login(page, observer = false) {
+  await page.goto(base);
+  if (observer) await page.getByRole('combobox').selectOption('Observer');
+  await page.getByLabel('Access key').fill(key(observer ? 'observer' : 'sandbox'));
+  await button(page, 'Connect').click();
+  await expect(page.getByText('connected', {
+    exact: true
+  })).toBeVisible();
+}
+async function shot(page, name) {
+  if (process.env.CAPTURE) await page.screenshot({
+    path: '../docs/screenshots/' + name + '.png',
+    fullPage: name !== 'reports'
+  });
+}
+test.use({
+  viewport: {
+    width: 1360,
+    height: 920
+  }
+});
+test('job controls, navigation, retry history and schedules', async ({
+  page
+}) => {
+  page.on('dialog', d => d.accept());
+  await login(page);
+  await expect(page.locator('tbody tr')).toHaveCount(5);
+  await shot(page, 'overview');
+  await button(page, 'Jobs').click();
+  await button(page, 'Next').click();
+  await expect(page.getByText('Page 2', {
+    exact: true
+  })).toBeVisible();
+  await button(page, 'Previous').click();
+  await page.getByLabel('Status').selectOption('dead');
+  await button(page, 'Apply filters').click();
+  await expect(page.locator('tbody tr').first()).toContainText('dead');
+  await page.locator('tbody button').first().click();
+  await expect(page.getByText('intentional demonstration failure').first()).toBeVisible();
+  await shot(page, 'attempts');
+  await button(page, 'Retry job').click();
+  await expect(page.getByText(/accepted/)).toBeVisible();
+  await button(page, 'Jobs').click();
+  await page.getByRole('button', {
+    name: /Submit job/
+  }).click();
+  await page.getByLabel('Delay (s)').fill('60');
+  await button(page, 'Confirm').click();
+  const id = (await page.getByText(/accepted/).innerText()).slice(-36);
+  await page.getByLabel('Job ID', {
+    exact: true
+  }).fill(id);
+  await button(page, 'Apply filters').click();
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await page.locator('tbody button').click();
+  await button(page, 'Cancel job').click();
+  await expect(page.getByText('cancelled', {
+    exact: true
+  })).toBeVisible();
+  await button(page, 'Schedules').click();
+  await page.getByRole('button', {
+    name: /New schedule/
+  }).click();
+  const name = 'Nightly export ' + Date.now();
+  await page.getByLabel('Name', {
+    exact: true
+  }).fill(name);
+  await button(page, 'Confirm').click();
+  const card = page.locator('section').filter({
+    hasText: name
+  }).first();
+  await button(card, 'Pause').click();
+  await expect(button(card, 'Resume')).toBeVisible();
+  await button(card, 'Edit cron').click();
+  await page.getByLabel('Cron · UTC').fill('0 2 * * *');
+  await button(page, 'Confirm').click();
+  await expect(card.locator('code')).toHaveText('0 2 * * *');
+  await button(card, 'Resume').click();
+  await button(card, 'Pause').click();
+  await expect(button(card, 'Resume')).toBeVisible();
+  await page.setViewportSize({
+    width: 390,
+    height: 844
+  });
+  await button(page, 'Overview').click();
+  await expect(page.locator('tbody tr')).toHaveCount(5);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await shot(page, 'mobile');
+  await button(page, 'Disconnect').click();
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+});
+test('observer access and cross-tenant restrictions', async ({
+  page,
+  request
+}) => {
+  await login(page, true);
+  await expect(page.getByText('sandbox', {
+    exact: true
+  })).toBeVisible();
+  await button(page, 'Workers').click();
+  await expect(page.getByText('ready', {
+    exact: true
+  })).toBeVisible();
+  await shot(page, 'workers');
+  const headers = {
+    'X-Relay-UI': '1',
+    Authorization: 'Bearer ' + key('sandbox')
+  };
+  expect((await request.get(base + '/observer', {
+    headers
+  })).status()).toBe(401);
+  expect((await request.get(base + '/v1/overview')).status()).toBe(401);
+  expect((await request.post(base + '/v1/jobs', {
+    headers: {
+      ...headers,
+      Origin: 'http://evil.invalid'
+    }
+  })).status()).toBe(403);
+  const job = cli('submit', 'demo.noop', '--delay', '2');
+  const foreign = {
+    ...headers,
+    Authorization: 'Bearer ' + key('reports')
+  };
+  for (const suffix of ['', '/attempts']) expect((await request.get(base + '/v1/jobs/' + job.id + suffix, {
+    headers: foreign
+  })).status()).toBe(404);
+  expect(cli('list', '--limit', '1').jobs.length).toBe(1);
+  await expect.poll(() => cli('get', job.id).status, {
+    timeout: 8000
+  }).toBe('succeeded');
+  expect(cli('attempts', job.id).attempts[0].outcome).toBe('succeeded');
+});
+test('report commits once and recovers after lost response', async ({
+  page,
+  request
+}) => {
+  await page.goto(app);
+  await page.getByLabel('Delivery').selectOption('recover');
+  const status = page.getByRole("status");
+  await button(page, 'Request report').click();
+  await expect(status).toContainText("Request accepted");
+  const id = (await status.innerText()).slice(-36);
+  await expect.poll(async () => {
+    const data = await (await request.get(app + '/state')).json();
+    const row = data.requests.find(r => r.relay_id === id);
+    const reports = data.reports.filter(r => r.request_id === row.id);
+    return [row.status, row.attempts, reports.length, reports[0]?.n];
+  }, {
+    timeout: 12000
+  }).toEqual(['succeeded', 2, 1, 2]);
+  await expect(page.locator('#reports article').first()).toContainText('2 deliveries');
+  const download = page.waitForEvent('download');
+  await page.getByText('Download CSV').first().click();
+  const csv = readFileSync(await (await download).path(), 'utf8');
+  expect(csv).toContain('East,470.00');
+  await shot(page, 'reports');
+});
+test('developer commands and API reference', async ({
+  page
+}) => {
+  const j = cli('submit', 'demo.sleep', '--delay', '90', '--key', 'cli-' + Date.now());
+  expect(cli('cancel', j.id, '--yes').status).toBe('cancelled');
+  const failed = cli('submit', 'demo.fail', '--attempts', '1');
+  await expect.poll(() => cli('get', failed.id).status).toBe('dead');
+  expect(cli('retry', failed.id, '--yes').max_attempts).toBe(2);
+  const s = cli('schedule', 'CLI example', '0 0 1 1 *', 'demo.sleep');
+  expect(cli('schedules').schedules.some(x => x.id === s.id)).toBeTruthy();
+  expect(cli('pause', s.id, '--yes').enabled).toBeFalsy();
+  expect(cli('resume', s.id, '--yes').enabled).toBeTruthy();
+  cli('pause', s.id, '--yes');
+  await login(page);
+  await button(page, 'API reference').click();
+  await page.locator('summary').filter({
+    hasText: 'GET /v1/overview'
+  }).click();
+  await expect(page.getByText(/twelve completion buckets/).last()).toBeVisible();
+});

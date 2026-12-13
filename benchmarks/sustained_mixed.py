@@ -97,6 +97,7 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
                 controls["disconnect_to_ready_s"]=time.monotonic()-began
             if extended and faults and 'crash_seconds' not in controls and time.monotonic()>=start+seconds/4:
                 began=time.monotonic()
+                controls["crash_start_s"]=round(began-start,3)
                 probe=lab.api("demo.wait","crash-probe",{"duration":"4s"})
                 lab.wait(lambda: lab.history(probe)==["running"],10)
                 lab.dc("kill","-s","SIGKILL","worker")
@@ -106,6 +107,7 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
                 controls["crash_seconds"]=time.monotonic()-began
             if recover and not restarted and time.monotonic()>=start+seconds/2:
                 if rolling:
+                    controls["roll_start_s"]=round(time.monotonic()-start,3)
                     replicas=lab.dc("ps","-q","worker").splitlines()
                     assert len(replicas)==2
                     def workers_ready():
@@ -179,6 +181,12 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
             'wait_ms',percentile_cont(array[.5,.95,.99]) within group(order by extract(epoch from a.started_at-j.created_at)*1000),
             'e2e_ms',percentile_cont(array[.5,.95,.99]) within group(order by extract(epoch from j.completed_at-j.created_at)*1000))
             from jobs j join job_attempts a on a.job_id=j.id and attempt_number=1 where {where}""")))
+        if extended:
+            row["slowest_claims"]=json.loads(lab.sql(f"""SELECT json_agg(x) FROM (
+                SELECT round(extract(epoch FROM j.created_at-min(j.created_at) over()),3) AS submitted_s,
+                       j.delay_seconds,round(greatest(0,extract(epoch FROM a.started_at-j.created_at)-j.delay_seconds)*1000,2) AS eligible_ms
+                FROM jobs j JOIN job_attempts a ON j.id=a.job_id AND a.attempt_number=1
+                WHERE {where} ORDER BY eligible_ms DESC LIMIT 12) x"""))
         results.append(row)
     lab.wait(lambda: int(lab.sql(f"select count(distinct schedule_id) from jobs where schedule_id in ('{schedules[0]}','{schedules[1]}') and state='succeeded'"))==2)
     if faults:

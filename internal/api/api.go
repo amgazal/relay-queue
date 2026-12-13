@@ -32,6 +32,7 @@ import (
 
 // Policy controls the public surface independently of worker registration.
 type Policy struct {
+	Observer     string
 	MaxInFlight  int
 	WebhooksOnly bool
 }
@@ -67,9 +68,9 @@ func dbError(w http.ResponseWriter, err error) {
 	case errors.Is(err, queue.ErrConflict):
 		problem(w, 409, "IDEMPOTENCY_CONFLICT", "Key already identifies a different submission.")
 	case errors.Is(err, queue.ErrTransition):
-		problem(w, 409, "INVALID_TRANSITION", "Job cannot make this transition.")
+		problem(w, 409, "INVALID_TRANSITION", "Refresh the job. Only queued jobs can be cancelled and only dead jobs can be retried.")
 	case errors.Is(err, queue.ErrCapacity):
-		problem(w, 429, "QUEUE_FULL", "Admission limit reached.")
+		problem(w, 429, "QUEUE_FULL", "Admission limit reached. Check active jobs and application budgets before retrying.")
 	default:
 		problem(w, 503, "UNAVAILABLE", "Service temporarily unavailable.")
 	}
@@ -89,7 +90,7 @@ func WithMetrics(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m 
 	return WithPolicy(pool, key, limit, log, m, Policy{})
 }
 func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *metrics.Metrics, policy Policy) (http.Handler, error) {
-	if policy.MaxInFlight < 0 || pool == nil || log == nil || limit < 0 || strings.ContainsAny(key, " \r\n\t") {
+	if (policy.Observer != "" && (len(policy.Observer) < 32 || policy.Observer == key)) || policy.MaxInFlight < 0 || pool == nil || log == nil || limit < 0 || strings.ContainsAny(key, " \r\n\t") {
 		return nil, errors.New("invalid API configuration")
 	}
 	slots := make(chan struct{}, policy.MaxInFlight)
@@ -98,6 +99,13 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 	mux := http.NewServeMux()
 	routes := make(map[string]bool)
 	handle := func(pattern string, h http.HandlerFunc) { routes[pattern] = true; mux.HandleFunc(pattern, h) }
+	handle("GET /v1/overview", s.overview)
+	handle("GET /v1/jobs/{id}/attempts", s.attempts)
+	if policy.Observer != "" {
+		handle("GET /observer", s.observer)
+	}
+	handle("POST /v1/schedules/{id}/resume", s.schedule)
+	handle("PATCH /v1/schedules/{id}", s.schedule)
 	handle("POST /v1/schedules", s.createSchedule)
 	handle("GET /v1/schedules", s.listSchedules)
 	handle("GET /v1/schedules/{id}", s.schedule)
@@ -193,13 +201,14 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 const bodyLimit = 1 << 20
 
 type submission struct {
-	Queue    string
-	Type     string
-	Payload  json.RawMessage
-	Priority int32
-	Max      int32
-	Delay    int32
-	Key      *string
+	Initial, Ceiling int32
+	Queue            string
+	Type             string
+	Payload          json.RawMessage
+	Priority         int32
+	Max              int32
+	Delay            int32
+	Key              *string
 }
 
 func (s server) allowedKind(ctx context.Context, kind string) bool {
@@ -217,13 +226,14 @@ func (s server) allowedKind(ctx context.Context, kind string) bool {
 }
 func decode(data []byte) (submission, bool) {
 	var s submission
+	s.Initial, s.Ceiling = 1, 300
 	s.Max = 5
 	s.Queue = "default"
-	fields := map[string]any{"queue": &s.Queue, "type": &s.Type, "payload": &s.Payload, "priority": &s.Priority, "max_attempts": &s.Max, "delay_seconds": &s.Delay, "idempotency_key": &s.Key}
+	fields := map[string]any{"queue": &s.Queue, "type": &s.Type, "payload": &s.Payload, "priority": &s.Priority, "retry_initial_seconds": &s.Initial, "retry_max_seconds": &s.Ceiling, "max_attempts": &s.Max, "delay_seconds": &s.Delay, "idempotency_key": &s.Key}
 	if !decodeFields(data, fields) {
 		return s, false
 	}
-	return s, queue.ValidRoute(s.Queue) && strings.TrimSpace(s.Type) != "" && len(s.Type) <= 128 && len(s.Payload) > 0 && s.Priority >= -1000 && s.Priority <= 1000 && s.Max >= 1 && s.Max <= 1000 && s.Delay >= 0 && s.Delay <= 31536000 && (s.Key == nil || (strings.TrimSpace(*s.Key) != "" && len(*s.Key) <= 256))
+	return s, s.Initial >= 1 && s.Ceiling >= s.Initial && s.Ceiling <= 3600 && queue.ValidRoute(s.Queue) && strings.TrimSpace(s.Type) != "" && len(s.Type) <= 128 && len(s.Payload) > 0 && s.Priority >= -1000 && s.Priority <= 1000 && s.Max >= 1 && s.Max <= 1000 && s.Delay >= 0 && s.Delay <= 31536000 && (s.Key == nil || (strings.TrimSpace(*s.Key) != "" && len(*s.Key) <= 256))
 }
 func decodeFields(data []byte, fields map[string]any) bool {
 	d := json.NewDecoder(bytes.NewReader(data))
@@ -261,10 +271,10 @@ func (s server) submit(w http.ResponseWriter, r *http.Request) {
 	}
 	input, ok := decode(data)
 	if !ok || !s.allowedKind(r.Context(), input.Type) {
-		bad(w, "Invalid job submission.")
+		bad(w, "Check type, payload, queue and numeric limits. Retry bounds must satisfy 1 ≤ initial ≤ maximum ≤ 3600.")
 		return
 	}
-	j, created, err := s.q.Submit(r.Context(), queue.Submission{Queue: input.Queue, Kind: input.Type, Payload: input.Payload, Priority: input.Priority, MaxAttempts: input.Max, IdempotencyKey: input.Key}, input.Delay, s.limit)
+	j, created, err := s.q.Submit(r.Context(), queue.Submission{RetryInitial: input.Initial, RetryMax: input.Ceiling, Queue: input.Queue, Kind: input.Type, Payload: input.Payload, Priority: input.Priority, MaxAttempts: input.Max, IdempotencyKey: input.Key}, input.Delay, s.limit)
 	if err != nil {
 		dbError(w, err)
 		return
@@ -310,7 +320,7 @@ func (s server) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for k, vals := range v {
-		if len(vals) != 1 || vals[0] == "" || (k != "limit" && k != "cursor" && k != "type" && k != "status") {
+		if len(vals) != 1 || vals[0] == "" || (k != "limit" && k != "cursor" && k != "type" && k != "status" && !searchField(k)) {
 			bad(w, "Invalid query parameter.")
 			return
 		}
@@ -330,7 +340,12 @@ func (s server) list(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	jobs, e := s.q.List(r.Context(), status, kind, after, limit+1)
+	filter, ok := parseFilter(v)
+	if !ok {
+		bad(w, "Use exact UUIDs and increasing RFC3339 time bounds.")
+		return
+	}
+	jobs, e := s.q.Search(r.Context(), status, kind, after, limit+1, filter)
 	if e != nil {
 		dbError(w, e)
 		return
@@ -411,7 +426,20 @@ func (s server) schedule(w http.ResponseWriter, r *http.Request) {
 	}
 	var v scheduler.Schedule
 	var err error
-	if r.Method == http.MethodDelete {
+	if r.Method == http.MethodPost {
+		v, err = s.schedules.Change(r.Context(), id, "", true)
+	} else if r.Method == http.MethodPatch {
+		data, ok := readBody(w, r)
+		if !ok {
+			return
+		}
+		var cron string
+		if !decodeFields(data, map[string]any{"cron": &cron}) || cron == "" {
+			bad(w, "Supply one five-field UTC cron expression.")
+			return
+		}
+		v, err = s.schedules.Change(r.Context(), id, cron, false)
+	} else if r.Method == http.MethodDelete {
 		v, err = s.schedules.Disable(r.Context(), id)
 	} else {
 		v, err = s.schedules.Get(r.Context(), id)

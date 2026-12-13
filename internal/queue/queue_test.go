@@ -265,3 +265,21 @@ func TestLostSubmissionIdentity(t *testing.T) {
 		t.Fatal("expected a new job without the key")
 	}
 }
+
+func TestConfiguredDelay(t *testing.T) {
+	if backoff(1, 4, 6, 0) != 2*time.Second || backoff(2, 4, 6, 0) != 3*time.Second || backoff(2147483647, 1, 3600, 0) != 1800*time.Second {
+		t.Fatal("backoff")
+	}
+	q := database(t)
+	ctx := t.Context()
+	j, err := q.Enqueue(ctx, Submission{Kind: "x", Payload: []byte("{}"), RetryInitial: 6, RetryMax: 6, MaxAttempts: 2})
+	check(t, err)
+	claims, err := q.Claim(ctx, "w", 1, time.Minute)
+	check(t, err)
+	check(t, q.Fail(ctx, claims[0].Ownership, "failed"))
+	var ok bool
+	check(t, q.pool.QueryRow(ctx, "SELECT extract(epoch from available_at-updated_at) BETWEEN 2.99 AND 6.01 FROM jobs WHERE id=$1", j.ID).Scan(&ok))
+	if !ok {
+		t.Fatal("persisted jitter bounds")
+	}
+}

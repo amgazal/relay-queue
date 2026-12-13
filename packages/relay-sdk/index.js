@@ -82,4 +82,18 @@ export class RelayClient {
         !(page.next_cursor === null || typeof page.next_cursor === "string")) throw new RelayError("protocol");
     return {jobs:page.jobs.map(job),next_cursor:page.next_cursor};
   }
+  stats(signal) { return this.#request("GET","/v1/stats",undefined,signal); }
+  attempts(id, before, signal) {
+    const q = before === undefined ? "" : "?before="+encodeURIComponent(before);
+    return this.#request("GET",path(id)+"/attempts"+q,undefined,signal);
+  }
+  createSchedule(input, signal) { return this.#request("POST","/v1/schedules",input,signal); }
+  schedules(filters={}, signal) {
+    return this.#request("GET","/v1/schedules?"+new URLSearchParams(filters),undefined,signal);
+  }
+  schedule(id, action="get", signal) {
+    if (!["get","pause","resume"].includes(action)) throw new RelayError("validation");
+    const route = path(id).replace("/jobs/","/schedules/") + (action==="resume"?"/resume":"");
+    return this.#request(({get:"GET",pause:"DELETE",resume:"POST"})[action],route,undefined,signal);
+  }
 }

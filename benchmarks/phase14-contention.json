@@ -1,0 +1,200 @@
+[
+  {
+    "mode": "alone",
+    "repeat": 0,
+    "tenants": [
+      {
+        "name": "small",
+        "completed": 8,
+        "median_ms": 594.69,
+        "p95_ms": 688.71
+      }
+    ]
+  },
+  {
+    "mode": "shared",
+    "repeat": 0,
+    "tenants": [
+      {
+        "name": "bulk",
+        "completed": 120,
+        "median_ms": 1737.83,
+        "p95_ms": 2397.34
+      },
+      {
+        "name": "small",
+        "completed": 8,
+        "median_ms": 2542.66,
+        "p95_ms": 2577.79
+      }
+    ]
+  },
+  {
+    "mode": "priority",
+    "repeat": 0,
+    "tenants": [
+      {
+        "name": "bulk",
+        "completed": 120,
+        "median_ms": 1852.25,
+        "p95_ms": 2546.38
+      },
+      {
+        "name": "small",
+        "completed": 8,
+        "median_ms": 511.16,
+        "p95_ms": 599.21
+      }
+    ]
+  },
+  {
+    "mode": "reserved",
+    "repeat": 0,
+    "tenants": [
+      {
+        "name": "bulk",
+        "completed": 120,
+        "median_ms": 2100.7,
+        "p95_ms": 3460.8
+      },
+      {
+        "name": "small",
+        "completed": 8,
+        "median_ms": 858.84,
+        "p95_ms": 941.55
+      }
+    ]
+  },
+  {
+    "mode": "alone",
+    "repeat": 1,
+    "tenants": [
+      {
+        "name": "small",
+        "completed": 8,
+        "median_ms": 479.69,
+        "p95_ms": 566.57
+      }
+    ]
+  },
+  {
+    "mode": "shared",
+    "repeat": 1,
+    "tenants": [
+      {
+        "name": "bulk",
+        "completed": 120,
+        "median_ms": 1493.39,
+        "p95_ms": 2096.26
+      },
+      {
+        "name": "small",
+        "completed": 8,
+        "median_ms": 2207.02,
+        "p95_ms": 2243.67
+      }
+    ]
+  },
+  {
+    "mode": "priority",
+    "repeat": 1,
+    "tenants": [
+      {
+        "name": "bulk",
+        "completed": 120,
+        "median_ms": 1614.74,
+        "p95_ms": 2248.68
+      },
+      {
+        "name": "small",
+        "completed": 8,
+        "median_ms": 515.25,
+        "p95_ms": 598.03
+      }
+    ]
+  },
+  {
+    "mode": "reserved",
+    "repeat": 1,
+    "tenants": [
+      {
+        "name": "bulk",
+        "completed": 120,
+        "median_ms": 2206.2,
+        "p95_ms": 3560.08
+      },
+      {
+        "name": "small",
+        "completed": 8,
+        "median_ms": 984.33,
+        "p95_ms": 1076.8
+      }
+    ]
+  },
+  {
+    "mode": "alone",
+    "repeat": 2,
+    "tenants": [
+      {
+        "name": "small",
+        "completed": 8,
+        "median_ms": 489.81,
+        "p95_ms": 594.36
+      }
+    ]
+  },
+  {
+    "mode": "shared",
+    "repeat": 2,
+    "tenants": [
+      {
+        "name": "bulk",
+        "completed": 120,
+        "median_ms": 1488.41,
+        "p95_ms": 2133.5
+      },
+      {
+        "name": "small",
+        "completed": 8,
+        "median_ms": 2282.66,
+        "p95_ms": 2339.47
+      }
+    ]
+  },
+  {
+    "mode": "priority",
+    "repeat": 2,
+    "tenants": [
+      {
+        "name": "bulk",
+        "completed": 120,
+        "median_ms": 1866.82,
+        "p95_ms": 2515.29
+      },
+      {
+        "name": "small",
+        "completed": 8,
+        "median_ms": 635.25,
+        "p95_ms": 721.96
+      }
+    ]
+  },
+  {
+    "mode": "reserved",
+    "repeat": 2,
+    "tenants": [
+      {
+        "name": "bulk",
+        "completed": 120,
+        "median_ms": 2130.31,
+        "p95_ms": 3481.38
+      },
+      {
+        "name": "small",
+        "completed": 8,
+        "median_ms": 867.28,
+        "p95_ms": 954.42
+      }
+    ]
+  }
+]

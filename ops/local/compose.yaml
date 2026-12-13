@@ -1,0 +1,69 @@
+# Compose resolves paths relative to the root compose.yaml.
+services:
+  api:
+    environment:
+      RELAY_OBSERVER_TOKEN: ${LOCAL_OBSERVER:?}
+  worker:
+    environment:
+      RELAY_WORKER_METRICS_ADDR: ":9092"
+      SSL_CERT_FILE: /trust/reports.pem
+    networks: [default, fixture]
+    volumes:
+      - report-trust:/trust:ro
+    depends_on:
+      certificates: {condition: service_completed_successfully}
+  certificates:
+    image: postgres:17
+    volumes: [report-trust:/trust, report-key:/private, reports-db:/data]
+    entrypoint: ["/bin/sh","-ec"]
+    command:
+      - |
+        if ! test -s /private/key.pem || ! openssl x509 -checkend 86400 -noout -in /trust/reports.pem >/dev/null 2>&1; then
+          umask 077
+          openssl req -newkey rsa:2048 -nodes -x509 -days 30 -subj /CN=reports.test -addext subjectAltName=DNS:reports.test -keyout /private/key.pem -out /trust/reports.pem
+        fi
+        chmod 444 /trust/reports.pem
+        chown 1000:1000 /private/key.pem /data
+        chmod 400 /private/key.pem
+        chmod 700 /data
+  console:
+    image: &node node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    ports: ["127.0.0.1:4180:4180"]
+    command: ["node","/app/server.mjs"]
+    volumes:
+      - ./dashboard/server.mjs:/app/server.mjs:ro
+      - ./dashboard/dist:/app/dist:ro
+      - ./docs/openapi.json:/app/openapi.json:ro
+  reports:
+    image: *node
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    depends_on:
+      certificates: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:4181:4181"]
+    command: ["node","/app/server.mjs"]
+    volumes:
+      - ./examples/reports:/app:ro
+      - reports-db:/data
+      - report-key:/private:ro
+      - report-trust:/trust:ro
+    environment:
+      APP_KEY: ${REPORT_KEY:-}
+      SIGNING_SECRET: ${REPORT_SECRET:?}
+    networks:
+      default: {}
+      fixture:
+        aliases: [reports.test]
+volumes:
+  report-trust:
+  report-key:
+  reports-db:
+networks:
+  fixture:
+    internal: true
+    ipam:
+      config: [{subnet: 11.250.197.0/29}]

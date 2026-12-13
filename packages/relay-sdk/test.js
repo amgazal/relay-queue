@@ -25,6 +25,16 @@ test("wire contract, errors, aborts and explicit replays",async()=>{
     assert.deepEqual(requests.slice(2).map(r=>r.slice(0,2)),[["POST","/v1/jobs/"+id+"/cancel"],["POST","/v1/jobs/"+id+"/retry"],["GET","/v1/jobs/"+id]]);
     reply=JSON.stringify({jobs:[job],next_cursor:null});
     assert.equal((await client.list({limit:2})).jobs.length,1);
+    await client.attempts(id,5);
+    await client.stats();
+    await client.createSchedule({type:"demo.sleep",cron:"0 0 * * *",name:"night",payload:{}});
+    await client.schedules({limit:4});
+    await client.schedule(id,"pause");
+    await client.schedule(id,"resume");
+    assert.deepEqual(requests.slice(-6).map(r=>r.slice(0,2)),[
+      ["GET","/v1/jobs/"+id+"/attempts?before=5"],["GET","/v1/stats"],
+      ["POST","/v1/schedules"],["GET","/v1/schedules?limit=4"],
+      ["DELETE","/v1/schedules/"+id],["POST","/v1/schedules/"+id+"/resume"]]);
     for(const [s,kind] of [[401,"authentication"],[429,"rate_limit"],[400,"validation"],[503,"api"]]){
       status=s;reply="private-fixture";await assert.rejects(client.get(id),e=>e instanceof RelayError && e.kind===kind && !e.message.includes(reply));
     }

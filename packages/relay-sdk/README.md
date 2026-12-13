@@ -10,3 +10,5 @@ const current = await relay.get(job.id);
 ```
 
 submit, get, list, cancel and retry each issue one request. Pass an AbortSignal as the final argument. The default deadline is five seconds, including response reading. RelayError.kind distinguishes cancellation, timeout, network, malformed responses, authentication, rate limiting and other API failures. A timeout or malformed success response leaves a mutation's commit status uncertain. Retry submissions only with the same application, idempotency key and immutable parameters. Manual job retry increases the job's execution budget.
+
+The local 0.2.0 source adds stats(), attempts(id, before?), createSchedule(input), schedules(filters) and schedule(id, action) for get, pause and resume. Submission accepts retry_initial_seconds and retry_max_seconds. Use list with id, schedule_id and RFC3339 created_from, created_to, scheduled_from and scheduled_to filters. Existing deployments may still pin the 0.1.0 tarball. The CLI at the repository root uses the local SDK source. See [API rules](../../docs/API.md).

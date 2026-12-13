@@ -57,6 +57,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	p.Observer, err = database.Secret("RELAY_OBSERVER_TOKEN")
+	if err != nil {
+		return err
+	}
 	handler, err := api.WithPolicy(pool, os.Getenv("RELAY_API_KEY"), limit, log.With("component", "api"), m, p)
 	if err != nil {
 		return fmt.Errorf("check RELAY_API_KEY: %w", err)

@@ -15,9 +15,57 @@ flowchart LR
 
 Jobs run **at least once**. Short transactions using `FOR UPDATE SKIP LOCKED` let workers claim different rows concurrently. A fresh token and expiring lease protect each claim. A separate attempt table preserves the history of retries and crash recovery. Every job type uses this same execution path.
 
-For independent deployment see the [Phase 13 results and reproduction steps](docs/PHASE13.md), [hosting comparison](docs/HOSTING.md) and [staging runbook](ops/staging/README.md). Hosted acceptance is pending.
+## Try Relay locally
 
-## Quick start
+Use Relay to run work outside an HTTP request, retry a temporary failure or deliver a signed event without adding a broker. Your application owns its business records. Relay owns scheduling, attempts and recovery. Untrusted clients cannot upload code or select arbitrary webhook URLs.
+
+Install Docker with Compose and a local Unix socket context, Make, Python 3 and Node 22+ with npm. From a checkout containing Phase 14, use the isolated studio stack. No provider account is required.
+
+```sh
+make studio            # database, migrations, API, worker and console
+make studio-seed       # optional, 28 synthetic sandbox jobs
+make reports           # separate signed HTTPS receiver and example UI
+export RELAY_URL=http://127.0.0.1:8180
+export RELAY_API_KEY_FILE="$PWD/.local/sandbox"
+./relay submit demo.sleep --delay 10 --key sample-1
+./relay list --status queued
+./relay stats --json
+```
+
+Open [Relay Console](http://127.0.0.1:4180) using the contents of `.local/sandbox` under Application. Use `.local/reports` for the example's queue or `.local/observer` under Observer for fleet summaries and worker probes. Copy only the intended key locally, e.g. `pbcopy < .local/sandbox` on macOS. Clear the clipboard after use. The UI retains the key in memory until disconnect or reload. Keep .local private and paired with its Docker volumes.
+
+![Relay console on the local sandbox](docs/screenshots/overview.png)
+
+Use Jobs for cursor pages, filtered searches, timelines and confirmed state changes. Retry keeps the original ID and extends a dead job's budget. Submit creates new work unless an identical application key is replayed. Schedules lets you edit UTC cron, pause or resume and follow occurrence jobs. The API reference displays the [OpenAPI contract](docs/openapi.json). [Timeline](docs/screenshots/attempts.png) · [Worker snapshot](docs/screenshots/workers.png) · [Mobile](docs/screenshots/mobile.png).
+
+Open [Ledger](http://127.0.0.1:4181), choose **Fail once after saving** and request a report. The first committed CSV receives a deliberate 503. Relay retries and the UI shows two deliveries for one saved report. Try the five-second delay and one-minute recurring options. Pause recurring work when finished. [Example implementation and limitations](examples/reports/README.md).
+
+![Ledger showing locally generated sales reports](docs/screenshots/reports.png)
+
+Run `make studio-logs` for logs and `make studio-down` to stop the studio and retain its data. `make studio-core` starts the isolated API and worker without the UI. The regular development stack below is separate. Use one stack's URL and credentials together. [Verification commands, capability inventory and limits](docs/PHASE14.md).
+
+## Integrate from Node
+
+From a server-side Node application, install the local package with `npm install /absolute/path/to/relay-queue/packages/relay-sdk`. Keep the bearer outside frontend code.
+
+```js
+import {readFileSync} from "node:fs";
+import {RelayClient} from "@amgazal/relay-sdk";
+
+const relay = new RelayClient({
+  baseUrl: process.env.RELAY_URL,
+  apiKey: readFileSync(process.env.RELAY_API_KEY_FILE, "utf8").trim()
+});
+const job = await relay.submit({
+  type: "demo.sleep", payload: {}, idempotency_key: "invoice-100",
+  max_attempts: 5, retry_initial_seconds: 2, retry_max_seconds: 60
+});
+console.log(await relay.get(job.id));
+```
+
+For real integrations, commit an outbox event alongside the business change. Submit `webhook.deliver` using the event UUID as an idempotency key and an operator-configured destination. Verify the signature over the original bytes and atomically record the receiver receipt with the effect. [Webhook protocol](docs/WEBHOOKS.md) · [API guide](docs/API.md) · [SDK](packages/relay-sdk/README.md).
+
+## Quick start without the dashboard
 
 From a fresh clone, use Docker with Compose, OpenSSL, curl and Python 3. Run these commands in the same shell. PostgreSQL and the API bind to host loopback by default.
 
