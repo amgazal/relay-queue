@@ -93,11 +93,11 @@ export function workflows(db, relay) {
         stages.forEach((_,i)=>run("INSERT INTO steps(event,flow,position) VALUES(?,?,?)",randomUUID(),id,i));
       });
     } else if (!one("SELECT 1 FROM flows WHERE id=?",id)) throw Error("Unknown flow");
-    if (mode==="resume") {
+    if (mode==="resume" || mode==="fix") {
       const step=steps(id)[2];
       if ((await relay("jobs/"+step.job)).status!=="dead") throw Error("Refresh required");
       run("UPDATE flows SET repaired=1 WHERE id=?",id);
-      await relay("jobs/"+step.job+"/retry","POST");
+      if(mode==="resume") await relay("jobs/"+step.job+"/retry","POST");
     } else await publish(id);
     return {id};
   }

@@ -55,6 +55,19 @@ check(item,ident=job)
 dependent=check(jobs,"post",dict(type="demo.sleep",payload={},predecessor_id=job),code=201)
 assert check(item+"/dependencies",ident=job)["children"][0]["id"]==dependent["id"]
 assert check(item+"/dependencies",ident=dependent["id"])["lineage"][-1]["eligibility"]=="dependency"
+inventory=check("/v1/recovery")
+assert inventory["total"]>=1
+# Owner-scoped filters cannot turn a known foreign UUID into a graph lookup.
+for name,n in [("sandbox",1),("reports",0)]:
+    req=urllib.request.Request("http://127.0.0.1:8180/v1/recovery?blocker="+job,
+        headers={"Authorization":"Bearer "+Path(".local/"+name).read_text().strip()})
+    with client.open(req,timeout=6) as response:
+        filtered=json.load(response)
+        assert filtered["total"]==len(filtered["jobs"])==n
+        if n:
+            assert filtered["jobs"][0]["reason"]=="waiting"
+            assert filtered["jobs"][0]["id"]==dependent["id"]
+check("/observer/retention")
 check(item+"/cancel","post",ident=dependent["id"])
 check(item+"/cancel","post",ident=job)
 check(item+"/attempts",ident=job)

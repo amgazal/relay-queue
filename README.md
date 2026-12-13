@@ -164,3 +164,9 @@ parent=$(./relay submit demo.noop --delay 10 --json | node -pe 'JSON.parse(requi
 ```
 
 One existing job in the same application may be the immutable predecessor. A child waits for committed success and its own due time. Dead and cancelled parents require intervention. See [the lifecycle and local measurements](docs/PHASE16.md), [API](docs/API.md#job-dependencies-migration-009), [SDK](packages/relay-sdk/README.md) and [Ledger recovery examples](examples/reports/README.md).
+
+## Recover held work and preview retention
+
+Start `make studio reports`, then select **Stop at report** in [Ledger](http://127.0.0.1:4181). Sign in to the [console](http://127.0.0.1:4180) with the reports key. In **Recovery** filter by failed prerequisite. Choose **Repair only** in Ledger, inspect the blocker in Relay and confirm **Retry job**. Only pending work resumes. Inspect the job timeline and Audit for the action.
+
+With the same application's CLI credentials run `./relay recovery --reason dead`. The observer credential provides a separate, read-only **Retention** preview. Nothing expires automatically. See the [operator guide](docs/RUNBOOK.md#recovery-and-retention) and [Phase 17 evidence](docs/PHASE17.md).

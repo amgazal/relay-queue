@@ -153,3 +153,11 @@ Nodes include id, predecessor_id, type, depth, attempt_count, scheduled_at, comp
 5. `eligible` otherwise. No worker or position is guaranteed.
 
 Other states report their lifecycle status. Overview eligibility counts work ready before the capacity check. First-attempt queue wait excludes time until both the schedule and predecessor permit release. A linked insert emits one transactional `job.link` event with the child as resource and predecessor UUID in the result. See [recovery](RUNBOOK.md#held-jobs).
+
+## Recovery and retention snapshots
+
+`GET /v1/recovery` uses application authentication. The server rejects owner overrides. Optional filters are `reason=waiting|dead|cancelled`, `blocker=UUID` and `after=UUID`. A foreign blocker filter returns an empty intersection. The response includes application_id, as_of, total, oldest_seconds, jobs and next_cursor. Totals refer to the filtered snapshot across pages. Supply next_cursor unchanged as after, with identical filters. Pages include up to 25 jobs ordered by UUID. Refresh from page one after concurrent changes.
+
+Each job has id, predecessor_id, age_seconds, blocker, blocker_status, attempt_count (of the blocker), affected (held rows sharing the blocker) and reason. The walk stops at the first dead, cancelled, running or independently waiting prerequisite. Wait age is seconds since child creation, including simultaneous schedule delay. An active retry counts as normal waiting. This snapshot contains no payload, secrets or attempt error strings. Open the existing job, attempts, dependencies and audit endpoints for details. Retry and cancellation still use confirmed single-job operations.
+
+`GET /observer/retention?days=30` requires the separate observer token when the observer API is enabled. Accepts 1–36500 days since last update. The fleet snapshot lists each present state with records, oldest update, aged rows, active parent count, candidates and estimated_bytes. The latter sums stored payload sizes for older successes without direct queued or running children. Job identities, replay data, cancellation history and retryable jobs must be preserved. Database bytes include indexes. Attempt, audit and worker relation sizes overlap the database total. There is no retention mutation endpoint.

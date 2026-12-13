@@ -85,3 +85,10 @@ article,li{padding:14px 0;border-top:1px solid var(--line)}
 .dependencies li[data-state=dead],.dependencies li[data-state=cancelled]{border-top-color:#c74459}
 .dependencies li[data-state=running]{border-top-color:#2460bf}
 .dependencies ul{border-left:2px solid #c5ccdf;padding-left:14px}
+
+.recovery { overflow-wrap:anywhere }
+.recovery article { background:white; border:1px solid #d6dfea; border-radius:12px; padding:18px; margin:12px 0 }
+.recovery .cards strong { display:block; margin-top:8px; font-size:1.12rem }
+.recovery label { display:grid; gap:6px; max-width:18rem; margin:16px 0 }
+.recovery .mono { max-width:100%; white-space:normal; overflow-wrap:anywhere; text-align:left }
+.recovery .actions { flex-wrap:wrap }

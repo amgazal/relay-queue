@@ -25,13 +25,17 @@ def metrics(lab,urls):
         with urllib.request.urlopen(url,timeout=4) as response:
             for line in response.read().decode().splitlines():
                 key,_,value=line.rpartition(" ")
-                if key.startswith(("relay_db_pool_wait","relay_claim_duration_seconds_sum",
+                if key.startswith(("relay_db_pool_","relay_auth_lookup_seconds_sum","relay_claim_duration_seconds_sum",
                     "relay_submit_","relay_scheduler_operation_duration_seconds_sum",
                     "relay_active_handlers","relay_http_request_duration_seconds_sum")) and "_bucket" not in key:
                     counters[f"{i}:{key}"]=float(value)
     return dict(epoch=time.time(),metrics=counters,
         locks=json.loads(lab.sql("""SELECT json_build_object('waiting',count(*) FILTER(WHERE wait_event_type='Lock'),
         'active',count(*) FILTER(WHERE state='active'),
+        'waits',array_agg(DISTINCT wait_event) FILTER(WHERE state='active' AND wait_event IS NOT NULL),
+        'checkpoints',(SELECT num_timed+num_requested FROM pg_stat_checkpointer),
+        'autovacuum',(SELECT coalesce(sum(autovacuum_count),0) FROM pg_stat_user_tables),
+        'temp_bytes',(SELECT temp_bytes FROM pg_stat_database WHERE datname=current_database()),
         'slow',count(*) FILTER(WHERE state='active' AND now()-query_start>interval '100 ms'))
         FROM pg_stat_activity WHERE datname=current_database()""")))
 
@@ -120,7 +124,7 @@ def run(lab):
     data={"images":command(["docker","inspect","--format","{{.Name}} {{.Image}}",*lab.dc("ps","-q").splitlines()]).splitlines()}
     def record(key,row):
         data[key]=row
-        Path("benchmarks/phase16-workflows.json").write_text(json.dumps(data,indent=2)+"\n")
+        Path("benchmarks/phase17-workflows.json").write_text(json.dumps(data,indent=2)+"\n")
         print(key,flush=True)
     urls=lab.urls(2)
     for mode in ("independent","short","long","fanout","tenants"):

@@ -20,6 +20,7 @@
   ./relay schedules [--cursor TOKEN] [--limit N]
   ./relay pause|resume ID
   ./relay stats
+  ./relay recovery [--reason waiting|dead|cancelled] [--blocker UUID] [--cursor UUID]
   ./relay overview [--range 1h|24h|7d]
   ./relay audit [--action ACTION] [--resource_id UUID] [--from UTC] [--to UTC] [--before CURSOR]
 
@@ -28,7 +29,7 @@ to submissions, --before N to attempts and --json for scripts. Use RELAY_URL
 (default http://127.0.0.1:8080) and RELAY_API_KEY_FILE or RELAY_API_KEY.
 Cancel, retry, pause and resume require --yes. Retry extends a dead job by one attempt.`;
   try {
-    const strings = Object.fromEntries("delay attempts key payload queue status type limit cursor before action resource_id from to range priority after".split(" ").map(k => [k, {
+    const strings = Object.fromEntries("reason blocker delay attempts key payload queue status type limit cursor before action resource_id from to range priority after".split(" ").map(k => [k, {
       type: "string"
     }]));
     const {
@@ -53,7 +54,7 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
     const counts = {
       submit: 1, dependencies: 1,
       schedule: 3,
-      stats: 0, overview: 0, audit: 0,
+      recovery: 0, stats: 0, overview: 0, audit: 0,
       list: 0,
       schedules: 0,
       get: 1,
@@ -66,7 +67,7 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
     if (counts[cmd] !== args.length) throw Error();
     if (["cancel", "retry", "pause", "resume"].includes(cmd) && !v.yes) throw Error();
     const allowed = {
-      overview: ["range"], audit: ["action","resource_id","from","to","before"],
+      recovery: ["reason","blocker","cursor"], overview: ["range"], audit: ["action","resource_id","from","to","before"],
       dependencies: ["cursor"], submit: ["after","priority","delay", "attempts", "key", "payload", "queue"],
       schedule: ["payload", "queue"],
       list: ["limit", "cursor", "type", "status"],
@@ -116,6 +117,9 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
         break;
       case "attempts":
         data = await client.attempts(id, v.before);
+        break;
+      case "recovery":
+        data = await client.recovery({...v.reason && {reason:v.reason}, ...v.blocker && {blocker:v.blocker}, ...v.cursor && {after:v.cursor}});
         break;
       case "overview":
         data = await client.overview(v.range);

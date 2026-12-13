@@ -23,7 +23,7 @@ func observeWorkers(ctx context.Context, pool *pgxpool.Pool, cfg worker.Config, 
 			return
 		}
 		_, _ = pool.Exec(deadline, `INSERT INTO worker_instances(instance,worker,version,capacity,active,status)
- VALUES($1,$2,'phase16',$3,$4,$5) ON CONFLICT(instance) DO UPDATE
+ VALUES($1,$2,'phase17',$3,$4,$5) ON CONFLICT(instance) DO UPDATE
  SET active=excluded.active,status=excluded.status,last_seen=clock_timestamp()`, instance, cfg.ID, cfg.Concurrency, int(metric.GetGauge().GetValue()), state)
 	}
 	go func() {

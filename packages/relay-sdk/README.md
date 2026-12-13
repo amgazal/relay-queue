@@ -30,3 +30,16 @@ console.log((await relay.dependencies(next.id)).lineage);
 ```
 
 Keep the link unchanged on replay. A queued job can wait for an unsuccessful ancestor indefinitely. Inspect the lineage before retry or cancellation. This version remains in the checkout. Existing independent clients can keep their pinned SDK.
+
+### Local 0.5.0
+
+```ts
+let held = await relay.recovery({reason:"dead"});
+while (true) {
+  for (const job of held.jobs) console.log(job.id, job.blocker, job.affected);
+  if (!held.next_cursor) break;
+  held = await relay.recovery({reason:"dead", after:held.next_cursor});
+}
+```
+
+Use reason waiting for ordinary prerequisite waits or cancelled for blocked replacements. Filter by blocker to inspect affected descendants. Recheck the blocker and receiver effects before using retry. Retention inspection uses separate observer credentials outside the application SDK.

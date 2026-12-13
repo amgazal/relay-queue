@@ -10,7 +10,7 @@ import (
 )
 
 type Metrics struct {
-	BeginTime, InsertTime, PolicyTime                                                     prometheus.Histogram
+	AuthTime, TransactionTime, BeginTime, InsertTime, PolicyTime                          prometheus.Histogram
 	Ready                                                                                 func(context.Context) bool
 	WebhookResults                                                                        *prometheus.CounterVec
 	WebhookDuration                                                                       prometheus.Histogram
@@ -39,6 +39,8 @@ func New(pool *pgxpool.Pool) *Metrics {
 		return h
 	}
 	m := &Metrics{Registry: r,
+		AuthTime:          histogram("auth_lookup_seconds", "Authentication connection acquisition and lookup."),
+		TransactionTime:   histogram("submit_transaction_seconds", "Submission including pool acquisition and commit or rollback."),
 		BeginTime:         histogram("submit_begin_seconds", "Pool acquisition and BEGIN for job submissions."),
 		InsertTime:        histogram("submit_write_seconds", "Submission validation, admission, insertion or replay lookup."),
 		PolicyTime:        histogram("submit_policy_seconds", "Application row lock and policy query."),
@@ -86,6 +88,7 @@ func (m *Metrics) ObservePool(pool *pgxpool.Pool) {
 type snapshot struct{ pool *pgxpool.Pool }
 
 var (
+	recovery  = prometheus.NewDesc("relay_recovery_snapshot", "Fleet held jobs, distinct direct blockers, oldest age and recent management actions.", []string{"measure"}, nil)
 	storage   = prometheus.NewDesc("relay_database_bytes", "Size of the current PostgreSQL database, including indexes.", nil, nil)
 	depth     = prometheus.NewDesc("relay_queue_depth", "Database-wide job count by state.", []string{"state"}, nil)
 	oldest    = prometheus.NewDesc("relay_oldest_eligible_age_seconds", "Seconds since the oldest currently eligible job became eligible, or zero.", nil, nil)
@@ -96,6 +99,7 @@ func (s *snapshot) Describe(ch chan<- *prometheus.Desc) {
 	ch <- depth
 	ch <- oldest
 	ch <- available
+	ch <- recovery
 	ch <- storage
 }
 func (s *snapshot) Collect(ch chan<- prometheus.Metric) {
@@ -105,7 +109,22 @@ func (s *snapshot) Collect(ch chan<- prometheus.Metric) {
 	var age float64
 	var size int64
 	err := s.pool.QueryRow(ctx, `SELECT count(*) FILTER(WHERE state='queued'),count(*) FILTER(WHERE state='running'),count(*) FILTER(WHERE state='succeeded'),count(*) FILTER(WHERE state='dead'),count(*) FILTER(WHERE state='cancelled'),
- coalesce(extract(epoch FROM now()-min(available_at) FILTER(WHERE state='queued' AND available_at<=now())),0)::float8,pg_database_size(current_database()) FROM jobs`).Scan(&counts[0], &counts[1], &counts[2], &counts[3], &counts[4], &age, &size)
+ (SELECT coalesce(extract(epoch FROM now()-min(greatest(j.available_at,p.completed_at))),0)
+ FROM jobs j LEFT JOIN jobs p ON j.predecessor_id=p.id WHERE j.state='queued' AND j.available_at<=now()
+ AND (j.predecessor_id IS NULL OR p.state='succeeded'))::float8, pg_database_size(current_database()) FROM jobs`).Scan(&counts[0], &counts[1], &counts[2], &counts[3], &counts[4], &age, &size)
+	if err == nil {
+		var held, failed, cancelled, seconds, actions float64
+		err = s.pool.QueryRow(ctx, `SELECT count(*),count(DISTINCT p.id) FILTER(WHERE p.state='dead'),
+ count(DISTINCT p.id) FILTER(WHERE p.state='cancelled'),greatest(0,extract(epoch FROM now()-min(j.created_at))),
+ (SELECT count(*) FROM management_events e WHERE action IN ('job.retry','job.cancel') AND occurred_at>=now()-interval '1 hour'
+ AND EXISTS(SELECT FROM jobs c WHERE c.application_id=e.application_id AND c.predecessor_id=e.resource_id))
+ FROM jobs j JOIN jobs p ON p.id=j.predecessor_id WHERE j.state='queued' AND j.predecessor_id IS NOT NULL AND p.state<>'succeeded'`).Scan(&held, &failed, &cancelled, &seconds, &actions)
+		if err == nil {
+			for label, v := range map[string]float64{"held": held, "dead_parents": failed, "cancelled_parents": cancelled, "oldest_seconds": seconds, "parent_actions_1h": actions} {
+				ch <- prometheus.MustNewConstMetric(recovery, prometheus.GaugeValue, v, label)
+			}
+		}
+	}
 	if err != nil {
 		ch <- prometheus.MustNewConstMetric(available, prometheus.GaugeValue, 0)
 		return

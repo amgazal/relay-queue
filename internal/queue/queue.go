@@ -90,6 +90,7 @@ func (q *Queue) Submit(ctx context.Context, s Submission, delay int32, limit int
 	var j Job
 	var created bool
 	began := time.Now()
+	defer func() { q.Metrics.TransactionTime.Observe(time.Since(began).Seconds()) }()
 	err := pgx.BeginTxFunc(ctx, q.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q.Metrics.BeginTime.Observe(time.Since(began).Seconds())
 		if s.Predecessor != nil {

@@ -510,6 +510,8 @@ func TestManagement(t *testing.T) {
 		method, url, body, key string
 		code                   int
 	}{
+		{"GET", "/observer/retention", "", credential, 401}, {"GET", "/observer/retention", "", token, 200},
+		{"GET", "/observer/retention?days=0", "", token, 400}, {"GET", "/v1/recovery", "", token, 401},
 		{"GET", "/observer/audit", "", credential, 401}, {"GET", "/observer/audit", "", token, 200}, {"GET", "/v1/audit", "", token, 401},
 		{"GET", "/observer", "", "", 401}, {"GET", "/observer", "", credential, 401}, {"GET", "/observer", "", token, 200},
 		{"GET", "/v1/overview", "", token, 401}, {"GET", "/v1/overview", "", "", 401},
@@ -593,4 +595,47 @@ func TestDependencyContract(t *testing.T) {
 	if len(page["children"].([]any)) != 25 || len(f.call("GET", url+"?after="+page["next_cursor"].(string), "", 200)["children"].([]any)) != 2 {
 		t.Fatal("pagination")
 	}
+}
+
+func TestRecoveryInventory(t *testing.T) {
+	f := setup(t, 0)
+	submit := func(parent string) string {
+		extra := ""
+		if parent != "" {
+			extra = fmt.Sprintf(`,"predecessor_id":"%s"`, parent)
+		}
+		return f.call("POST", "/v1/jobs", `{"type":"demo.sleep","payload":{"secret":"hidden"}`+extra+"}", 201)["id"].(string)
+	}
+	root := submit("")
+	child := submit(root)
+	submit(child)
+	list := func(reason string, n int) map[string]any {
+		page := f.call("GET", "/v1/recovery?reason="+reason, "", 200)
+		if int(page["total"].(float64)) != n {
+			t.Fatal(page)
+		}
+		return page
+	}
+	list("waiting", 2)
+	list("dead", 0)
+	f.call("POST", "/v1/jobs/"+root+"/cancel", "", 200)
+	page := list("cancelled", 2)
+	for _, x := range page["jobs"].([]any) {
+		j := x.(map[string]any)
+		if j["blocker"] != root || j["affected"] != float64(2) || j["payload"] != nil {
+			t.Fatal(j)
+		}
+	}
+	f.call("POST", "/v1/jobs/"+child+"/cancel", "", 200)
+	list("cancelled&blocker="+child, 1)
+	list("cancelled&blocker="+root, 0)
+	for range 26 {
+		submit(root)
+	}
+	first := list("cancelled", 27)
+	if len(first["jobs"].([]any)) != 25 || len(list("cancelled&after="+first["next_cursor"].(string), 27)["jobs"].([]any)) != 2 {
+		t.Fatal("pagination")
+	}
+	f.call("GET", "/v1/recovery?application_id="+root, "", 400)
+	f.call("GET", "/v1/recovery?reason=unknown", "", 400)
 }

@@ -85,6 +85,9 @@ export class RelayClient {
   overview(range="1h", signal) {
     return this.#request("GET","/v1/overview?range="+encodeURIComponent(range),undefined,signal);
   }
+  recovery(filters={}, signal) {
+    return this.#request("GET","/v1/recovery?"+new URLSearchParams(filters),undefined,signal);
+  }
   audit(filters={}, signal) {
     return this.#request("GET","/v1/audit?"+new URLSearchParams(filters),undefined,signal);
   }

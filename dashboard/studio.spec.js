@@ -25,8 +25,8 @@ async function login(page, observer = false) {
   })).toBeVisible();
 }
 async function shot(page, name) {
-  if (process.env.CAPTURE && name.startsWith('workflow')) await page.screenshot({
-    path: '../docs/screenshots/phase16-' + name + '.png',
+  if (process.env.CAPTURE && name.startsWith('phase17')) await page.screenshot({
+    path: '../docs/screenshots/' + name + '.png',
     fullPage: name !== 'reports'
   });
 }
@@ -285,4 +285,41 @@ test('workflow receipts, retries, manual repair and CSV', async ({page,request})
     expect(readFileSync(await (await download).path(),'utf8')).toContain('East,470.00');
     if(mode==='lost')await shot(page,'workflow-ledger');
   }
+});
+
+test('Ledger repair in the recovery center and read-only fleet preview',async({page,request})=>{
+  test.setTimeout(60000);
+  const last=async()=> (await (await request.get(app+'/state')).json()).flows[0];
+  const old=(await last())?.id;
+  await page.goto(app);
+  await page.getByLabel('Run scenario').selectOption('repair');
+  await button(page,'Start workflow').click();
+  await expect.poll(async()=> (await last())?.id).not.toBe(old);
+  await expect(button(page.locator('#flows article').first(),'Repair only')).toBeVisible();
+  const flow=await last(), id=flow.steps[2].job;
+  const tab=await page.context().newPage();
+  await tab.goto(base);
+  await tab.getByLabel('Access key').fill(key('reports'));
+  await button(tab,'Connect').click();
+  await button(tab,'Recovery').click();
+  await tab.getByLabel('Blocking status').selectOption('dead');
+  const inspect=button(tab,'Inspect '+id.slice(0,8));
+  await expect(inspect).toHaveCount(2);
+  await shot(tab,'phase17-recovery');
+  await button(page.locator('#flows article').first(),'Repair only').click();
+  await expect.poll(async()=> (await last()).repaired).toBe(1);
+  await inspect.first().click();
+  tab.once('dialog',d=>d.accept());
+  await button(tab,'Retry job').click();
+  await expect.poll(async()=> (await last()).steps.map(s=>s.node?.status),{timeout:16000}).toEqual(Array(5).fill('succeeded'));
+  expect((await last()).steps.filter(s=>s.receipt)).toHaveLength(5);
+  await button(tab,'Recovery').click();
+  await expect(tab.getByText('Held work',{exact:true})).toBeVisible();
+  await expect(inspect).toHaveCount(0);
+  await login(page,true);
+  await button(page,'Retention').click();
+  await expect(page.getByText(/Candidate payload estimate/)).toBeVisible();
+  await expect(button(page,'Retry job')).toHaveCount(0);
+  await shot(page,'phase17-retention');
+  expect(cli('recovery','--reason','dead').jobs).toBeDefined();
 });

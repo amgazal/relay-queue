@@ -234,3 +234,11 @@ func TestTwoWorkers1000(t *testing.T) {
 		}
 	}
 }
+
+func TestIdleDelay(t *testing.T) {
+	for _, tc := range [][3]int{{20, 1, 20}, {20, 10, 40}, {20, 500, 100}, {500, 100, 500}} {
+		if idleDelay(time.Duration(tc[0])*time.Millisecond, time.Duration(tc[1])*time.Millisecond) != time.Duration(tc[2])*time.Millisecond {
+			t.Fatal(tc)
+		}
+	}
+}

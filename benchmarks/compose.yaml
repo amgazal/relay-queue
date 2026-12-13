@@ -2,6 +2,7 @@ services:
   api:
     environment:
       RELAY_API_METRICS_ADDR: 0.0.0.0:9091
+      RELAY_OBSERVER_TOKEN: ${LAB_OBSERVER:-}
     ports: ["127.0.0.1::9091"]
   worker:
     environment:

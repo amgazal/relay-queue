@@ -47,3 +47,13 @@ groups:
         expr: sum(rate(relay_jobs_completed_total[5m]))
       - record: relay:failure_rate_5m
         expr: sum(rate(relay_failed_attempts_total[5m]))
+      - alert: RelayPrerequisiteBlocked
+        expr: max(relay_recovery_snapshot{measure=~"dead_parents|cancelled_parents"}) > 0
+        for: 2m
+        annotations:
+          summary: Inspect failed and cancelled prerequisites in Recovery and verify receiver receipts.
+      - alert: RelayDependencyAging
+        expr: max(relay_recovery_snapshot{measure="oldest_seconds"}) > 3600
+        for: 5m
+        annotations:
+          summary: Check whether the oldest prerequisite is deliberately delayed before intervening.

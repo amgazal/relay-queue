@@ -19,3 +19,7 @@ Select **Five stages** and **Start workflow**. Follow Snapshot → Aggregate →
 * **Lose export acknowledgement** commits the CSV and receipt in SQLite then returns 503. The next delivery acknowledges the original receipt without repeating the effect.
 
 Each stage checks the event against the saved plan. Receipts and effects commit together. **Resume publishing** reuses the saved identities and Relay keys after interrupted publication. There is no atomic submission of the whole chain. Keep the SQLite volume and reconcile receipts before replaying any work.
+
+### Recover from Relay
+
+Start **Stop at report**, wait for the failed report, then choose **Repair only**. This saves the application fix without scheduling another attempt. Open the console with the reports application key and select **Recovery → Failed prerequisite**. Both downstream rows point to the failed report. Inspect its attempts and verify the missing report receipt in Ledger. Confirm **Retry job** once. Refresh Recovery and verify both held entries disappear after completion. Check the five receipts, one download and one notification in Ledger. The original combined repair and retry option remains available. Do not use both recovery paths for one incident.

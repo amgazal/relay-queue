@@ -99,3 +99,24 @@ For a backlog check UTC eligibility, queue/priority permission, running rows ver
 Use `./relay dependencies ID --json` with the owning application's credentials. Follow the earliest unfinished ancestor. Check its attempts and receiver receipts before intervening. A dead parent can receive one extra attempt via `./relay retry ID --yes`. Pending children continue after success, so cancel unwanted pending branches first. Cancellation never cascades. For a cancelled parent inspect each page of children and cancel remaining queued descendants individually with `./relay cancel ID --yes`. Submit a replacement chain with new request keys only after reconciling existing effects. Retain the receiver's business deduplication identity for any replay of the same effect.
 
 Held jobs consume admission depth until resolved. For eligible backlog check worker heartbeat, queue subscriptions, hard limits, lease expiry and database health. A fresh poll sees committed success without running a repair script. Back up the complete database including ancestors and event history. Restore compatible application receipts before enabling delivery. Never delete parent rows to clear a backlog.
+
+## Recovery and retention
+
+On the API metrics target inspect `relay_recovery_snapshot` with fixed measure values held, dead_parents, cancelled_parents, oldest_seconds and parent_actions_1h. Parent counts are distinct immediate terminal parents of queued children. The action gauge counts cancel and retry events over the last hour for resources which currently have children. These are fleet observations. Use max across replicas. Check relay_queue_snapshot_up before interpreting missing series. The collection deadline is one second.
+
+* RelayPrerequisiteBlocked fires after two minutes with any failed or cancelled direct prerequisite. Use the affected application credential, select Recovery, filter by reason and inspect the blocking job. Review attempts and the receiver's durable receipt, fix the application first and confirm one retry for a dead job. Check the recorded actor, timestamp, resource and result in Audit. A cancelled prerequisite requires replacement or individual cancellation of unwanted descendants.
+* RelayDependencyAging fires after the oldest unresolved wait exceeds an hour for five minutes. Check planned delay, backoff, matching worker routes, active capacity and database health before intervening. Pending children count against admission depth. Refresh after any action. Neither alert authorizes a replay.
+
+Run `sh ops/staging/verify.sh` for local rule fixtures and runtime checks. For a read-only retention preview use the observer console or the local relay-admin binary.
+
+```sh
+RELAY_OBSERVER_KEY_FILE="$PWD/.local/observer" RELAY_OBSERVER_PORT=8180 relay-admin retention 30
+```
+
+The subcommand contacts only the local loopback API and does not follow redirects or use operator database credentials. In the studio without a host binary use
+
+```sh
+docker run --pull never --rm --network container:relay-studio-api-1 --entrypoint /relay-admin -v "$PWD/.local/observer:/observer:ro" -e RELAY_OBSERVER_KEY_FILE=/observer -e RELAY_OBSERVER_PORT=8080 relay-studio-api:latest retention 30
+```
+
+Review during quiet periods. Compare candidate payload sizes with database and history sizes. A large estimate warrants an isolated export and restore exercise. It does not authorize deletion. Preserve complete backups, application receipts, request comparison data and successful ancestors. Never rotate a request key simply to bypass a conflict.

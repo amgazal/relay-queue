@@ -1,0 +1,31 @@
+{
+  "ledger_peak": 3,
+  "tickets": [
+    {
+      "attempt": 1,
+      "outcome": "failed",
+      "since_creation_ms": 225.52,
+      "ledger_running": 0
+    },
+    {
+      "attempt": 2,
+      "outcome": "succeeded",
+      "since_creation_ms": 1235.301,
+      "ledger_running": 0
+    },
+    {
+      "attempt": 1,
+      "outcome": "failed",
+      "since_creation_ms": 180.956,
+      "ledger_running": 3
+    },
+    {
+      "attempt": 2,
+      "outcome": "succeeded",
+      "since_creation_ms": 970.227,
+      "ledger_running": 3
+    }
+  ],
+  "csv_count": 240,
+  "recovered_steps": 5
+}

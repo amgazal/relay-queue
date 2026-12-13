@@ -102,7 +102,7 @@ def run(lab):
             data["db_sample"]=stats.result()
         rows.append(data)
         print(end,data["ms"],data["loaded"],flush=True)
-        Path("benchmarks/phase16-dashboard.json").write_text(json.dumps(rows,indent=2)+"\n")
+        Path("benchmarks/phase17-dashboard.json").write_text(json.dumps(rows,indent=2)+"\n")
 
 
 if __name__=="__main__":

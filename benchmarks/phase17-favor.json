@@ -1,0 +1,1029 @@
+{
+  "images": [
+    "/relay-bench-b84338c6266d-api-1 sha256:480f73c42e21e9ad60a145279d78f2045757233fb71781db0a4383b7523d930b",
+    "/relay-bench-b84338c6266d-db-1 sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac",
+    "/relay-bench-b84338c6266d-receiver-1 sha256:0d435469f2a96a478c12bb0acee40830213a193f0db90041b50ac3dd1eac04e4",
+    "/relay-bench-b84338c6266d-worker-1 sha256:fd5e96ecdfff8fbb3eadc8205ea02ba86399bf7b7e4fd2c2c01acc68809cb4a9",
+    "/relay-bench-b84338c6266d-worker-2 sha256:fd5e96ecdfff8fbb3eadc8205ea02ba86399bf7b7e4fd2c2c01acc68809cb4a9"
+  ],
+  "arch": "aarch64",
+  "docker_cpus": 8,
+  "docker_memory": 8319770624,
+  "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "settings": {
+    "fsync": "on",
+    "max_connections": "100",
+    "shared_buffers": "16384",
+    "synchronous_commit": "on",
+    "work_mem": "4096"
+  },
+  "workers": 2,
+  "slots_per_worker": 4,
+  "scenarios": [
+    {
+      "controls": {
+        "bulk_cap": 6,
+        "pressure": "favor",
+        "dependencies": {
+          "edges": 2220,
+          "early_or_missing": 0,
+          "chain_ms": [
+            9548.74,
+            17306.8599,
+            17832.46296
+          ]
+        },
+        "bulk_peak": 6,
+        "rows": {
+          "jobs": 5554,
+          "attempts": 5554,
+          "scheduled": 4,
+          "jobs_bytes": 5423104,
+          "attempts_bytes": 1908736
+        }
+      },
+      "scenario": "asymmetric",
+      "rates": [
+        165,
+        20
+      ],
+      "queues": [
+        "default",
+        "default"
+      ],
+      "budgets": [
+        10000,
+        10000
+      ],
+      "seconds": 30,
+      "samples": [
+        {
+          "db_epoch": 1797202295.268701,
+          "locks": 0,
+          "checkpoints": 1,
+          "autovacuum": 0,
+          "wait_events": null,
+          "active_claims": 0,
+          "db_blocks_read": 339,
+          "deadlocks": 0,
+          "connections": 14,
+          "jobs_bytes": 122880,
+          "attempts_bytes": 40960,
+          "tenants": {
+            "asymmetric1": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 0
+            },
+            "asymmetric0": {
+              "oldest_outstanding_s": 0,
+              "running": 0,
+              "done": 0
+            }
+          },
+          "relay_auth_lookup_seconds_sum": 0.001357376,
+          "relay_claim_duration_seconds_sum": 0.0,
+          "relay_claim_duration_seconds_count": 0.0,
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.010129708,
+          "relay_db_pool_waits_total": 1.0,
+          "relay_scheduler_operation_duration_seconds_sum": 0.00832354,
+          "relay_submit_begin_seconds_sum": 0.0,
+          "relay_submit_policy_seconds_sum": 0.0,
+          "relay_submit_transaction_seconds_sum": 0.0,
+          "relay_submit_write_seconds_sum": 0.0,
+          "workers": [
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 0.6365093849999995,
+              "relay_claim_duration_seconds_count": 1068.0,
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.1094815,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            },
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 0.5245708650000008,
+              "relay_claim_duration_seconds_count": 1046.0,
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077309248,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            }
+          ],
+          "load_average": [
+            6.48388671875,
+            9.697265625,
+            10.53515625
+          ],
+          "active_handlers": 0.0,
+          "elapsed_seconds": -0.8
+        },
+        {
+          "db_epoch": 1797202298.485389,
+          "locks": 0,
+          "checkpoints": 1,
+          "autovacuum": 0,
+          "wait_events": null,
+          "active_claims": 1,
+          "db_blocks_read": 382,
+          "deadlocks": 0,
+          "connections": 16,
+          "jobs_bytes": 647168,
+          "attempts_bytes": 212992,
+          "tenants": {
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.817053,
+              "running": 1,
+              "done": 37
+            },
+            "asymmetric0": {
+              "oldest_outstanding_s": 1.512601,
+              "running": 5,
+              "done": 224
+            }
+          },
+          "relay_auth_lookup_seconds_sum": 0.080527921,
+          "relay_claim_duration_seconds_sum": 0.0,
+          "relay_claim_duration_seconds_count": 0.0,
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.02760975,
+          "relay_db_pool_waits_total": 3.0,
+          "relay_scheduler_operation_duration_seconds_sum": 0.02099554,
+          "relay_submit_begin_seconds_sum": 0.03388757599999997,
+          "relay_submit_policy_seconds_sum": 0.048231698999999975,
+          "relay_submit_transaction_seconds_sum": 0.417661783,
+          "relay_submit_write_seconds_sum": 0.14265751100000001,
+          "workers": [
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 0.9602668810000001,
+              "relay_claim_duration_seconds_count": 1461.0,
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.1094815,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            },
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 0.8656675730000004,
+              "relay_claim_duration_seconds_count": 1441.0,
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077309248,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            }
+          ],
+          "load_average": [
+            6.12451171875,
+            9.5693359375,
+            10.48486328125
+          ],
+          "active_handlers": 7.0,
+          "elapsed_seconds": 2.42
+        },
+        {
+          "db_epoch": 1797202301.724077,
+          "locks": 0,
+          "checkpoints": 1,
+          "autovacuum": 0,
+          "wait_events": [
+            "ClientRead",
+            "WalSync"
+          ],
+          "active_claims": 2,
+          "db_blocks_read": 383,
+          "deadlocks": 0,
+          "connections": 21,
+          "jobs_bytes": 1130496,
+          "attempts_bytes": 376832,
+          "tenants": {
+            "asymmetric1": {
+              "oldest_outstanding_s": 1.048507,
+              "running": 1,
+              "done": 101
+            },
+            "asymmetric0": {
+              "oldest_outstanding_s": 2.673712,
+              "running": 5,
+              "done": 566
+            }
+          },
+          "relay_auth_lookup_seconds_sum": 0.33231166700000003,
+          "relay_claim_duration_seconds_sum": 0.0,
+          "relay_claim_duration_seconds_count": 0.0,
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.169197793,
+          "relay_db_pool_waits_total": 19.0,
+          "relay_scheduler_operation_duration_seconds_sum": 0.024253081000000003,
+          "relay_submit_begin_seconds_sum": 0.11021808999999996,
+          "relay_submit_policy_seconds_sum": 0.4606769280000002,
+          "relay_submit_transaction_seconds_sum": 1.5465893699999995,
+          "relay_submit_write_seconds_sum": 0.3861540209999999,
+          "workers": [
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 1.7433706730000011,
+              "relay_claim_duration_seconds_count": 1738.0,
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.1094815,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            },
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 1.5802273200000028,
+              "relay_claim_duration_seconds_count": 1708.0,
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077309248,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            }
+          ],
+          "load_average": [
+            6.12451171875,
+            9.5693359375,
+            10.48486328125
+          ],
+          "active_handlers": 7.0,
+          "elapsed_seconds": 5.66
+        },
+        {
+          "db_epoch": 1797202304.940364,
+          "locks": 0,
+          "checkpoints": 1,
+          "autovacuum": 0,
+          "wait_events": [
+            "ClientRead"
+          ],
+          "active_claims": 0,
+          "db_blocks_read": 383,
+          "deadlocks": 0,
+          "connections": 21,
+          "jobs_bytes": 1638400,
+          "attempts_bytes": 499712,
+          "tenants": {
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.771767,
+              "running": 1,
+              "done": 166
+            },
+            "asymmetric0": {
+              "oldest_outstanding_s": 3.842349,
+              "running": 5,
+              "done": 903
+            }
+          },
+          "relay_auth_lookup_seconds_sum": 0.40853153999999975,
+          "relay_claim_duration_seconds_sum": 0.0,
+          "relay_claim_duration_seconds_count": 0.0,
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.169197793,
+          "relay_db_pool_waits_total": 19.0,
+          "relay_scheduler_operation_duration_seconds_sum": 0.025027664,
+          "relay_submit_begin_seconds_sum": 0.15199939799999995,
+          "relay_submit_policy_seconds_sum": 0.5348276370000007,
+          "relay_submit_transaction_seconds_sum": 2.1706743519999985,
+          "relay_submit_write_seconds_sum": 0.5647886889999998,
+          "workers": [
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 2.7092547980000035,
+              "relay_claim_duration_seconds_count": 1999.0,
+              "relay_db_pool_acquired": 1.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.1094815,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            },
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 2.5519261060000034,
+              "relay_claim_duration_seconds_count": 1961.0,
+              "relay_db_pool_acquired": 1.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077309248,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            }
+          ],
+          "load_average": [
+            6.0341796875,
+            9.4931640625,
+            10.45263671875
+          ],
+          "active_handlers": 5.0,
+          "elapsed_seconds": 8.87
+        },
+        {
+          "db_epoch": 1797202308.155963,
+          "locks": 0,
+          "checkpoints": 1,
+          "autovacuum": 0,
+          "wait_events": null,
+          "active_claims": 1,
+          "db_blocks_read": 383,
+          "deadlocks": 0,
+          "connections": 21,
+          "jobs_bytes": 2088960,
+          "attempts_bytes": 696320,
+          "tenants": {
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.989565,
+              "running": 1,
+              "done": 230
+            },
+            "asymmetric0": {
+              "oldest_outstanding_s": 5.007258,
+              "running": 5,
+              "done": 1238
+            }
+          },
+          "relay_auth_lookup_seconds_sum": 0.4821304249999998,
+          "relay_claim_duration_seconds_sum": 0.0,
+          "relay_claim_duration_seconds_count": 0.0,
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.169197793,
+          "relay_db_pool_waits_total": 19.0,
+          "relay_scheduler_operation_duration_seconds_sum": 0.025976455000000002,
+          "relay_submit_begin_seconds_sum": 0.19149446500000022,
+          "relay_submit_policy_seconds_sum": 0.5867824950000012,
+          "relay_submit_transaction_seconds_sum": 2.768183745999997,
+          "relay_submit_write_seconds_sum": 0.7285359459999995,
+          "workers": [
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 3.8702480909999997,
+              "relay_claim_duration_seconds_count": 2250.0,
+              "relay_db_pool_acquired": 1.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.1094815,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            },
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 3.685218440000004,
+              "relay_claim_duration_seconds_count": 2213.0,
+              "relay_db_pool_acquired": 1.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077309248,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            }
+          ],
+          "load_average": [
+            6.03125,
+            9.43505859375,
+            10.42626953125
+          ],
+          "active_handlers": 5.0,
+          "elapsed_seconds": 12.08
+        },
+        {
+          "db_epoch": 1797202311.405849,
+          "locks": 0,
+          "checkpoints": 1,
+          "autovacuum": 0,
+          "wait_events": null,
+          "active_claims": 4,
+          "db_blocks_read": 383,
+          "deadlocks": 0,
+          "connections": 21,
+          "jobs_bytes": 2703360,
+          "attempts_bytes": 794624,
+          "tenants": {
+            "asymmetric1": {
+              "oldest_outstanding_s": 1.136237,
+              "running": 1,
+              "done": 293
+            },
+            "asymmetric0": {
+              "oldest_outstanding_s": 6.436617,
+              "running": 3,
+              "done": 1537
+            }
+          },
+          "relay_auth_lookup_seconds_sum": 0.6357603490000001,
+          "relay_claim_duration_seconds_sum": 0.0,
+          "relay_claim_duration_seconds_count": 0.0,
+          "relay_db_pool_acquired": 2.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.229670252,
+          "relay_db_pool_waits_total": 32.0,
+          "relay_scheduler_operation_duration_seconds_sum": 0.027517830000000004,
+          "relay_submit_begin_seconds_sum": 0.31884647100000046,
+          "relay_submit_policy_seconds_sum": 1.2558032810000008,
+          "relay_submit_transaction_seconds_sum": 4.697314705999992,
+          "relay_submit_write_seconds_sum": 1.105671902999999,
+          "workers": [
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 5.932257680000002,
+              "relay_claim_duration_seconds_count": 2459.0,
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.1094815,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            },
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 5.641640934000011,
+              "relay_claim_duration_seconds_count": 2430.0,
+              "relay_db_pool_acquired": 1.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077309248,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            }
+          ],
+          "load_average": [
+            6.03125,
+            9.43505859375,
+            10.42626953125
+          ],
+          "active_handlers": 7.0,
+          "elapsed_seconds": 15.35
+        },
+        {
+          "db_epoch": 1797202314.657737,
+          "locks": 0,
+          "checkpoints": 1,
+          "autovacuum": 0,
+          "wait_events": null,
+          "active_claims": 0,
+          "db_blocks_read": 383,
+          "deadlocks": 0,
+          "connections": 21,
+          "jobs_bytes": 3211264,
+          "attempts_bytes": 917504,
+          "tenants": {
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.988777,
+              "running": 1,
+              "done": 360
+            },
+            "asymmetric0": {
+              "oldest_outstanding_s": 7.861031,
+              "running": 6,
+              "done": 1849
+            }
+          },
+          "relay_auth_lookup_seconds_sum": 0.7337347250000013,
+          "relay_claim_duration_seconds_sum": 0.0,
+          "relay_claim_duration_seconds_count": 0.0,
+          "relay_db_pool_acquired": 2.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.229670252,
+          "relay_db_pool_waits_total": 32.0,
+          "relay_scheduler_operation_duration_seconds_sum": 0.029764372000000004,
+          "relay_submit_begin_seconds_sum": 0.36908197700000034,
+          "relay_submit_policy_seconds_sum": 1.3502113660000008,
+          "relay_submit_transaction_seconds_sum": 5.5678662629999955,
+          "relay_submit_write_seconds_sum": 1.3125838150000002,
+          "workers": [
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 7.700421101999997,
+              "relay_claim_duration_seconds_count": 2676.0,
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.1094815,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            },
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 7.286085018000012,
+              "relay_claim_duration_seconds_count": 2650.0,
+              "relay_db_pool_acquired": 2.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077309248,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            }
+          ],
+          "load_average": [
+            5.7080078125,
+            9.3115234375,
+            10.37646484375
+          ],
+          "active_handlers": 5.0,
+          "elapsed_seconds": 18.59
+        },
+        {
+          "db_epoch": 1797202317.871521,
+          "locks": 0,
+          "checkpoints": 1,
+          "autovacuum": 3,
+          "wait_events": null,
+          "active_claims": 0,
+          "db_blocks_read": 409,
+          "deadlocks": 0,
+          "connections": 21,
+          "jobs_bytes": 3710976,
+          "attempts_bytes": 1048576,
+          "tenants": {
+            "asymmetric1": {
+              "oldest_outstanding_s": 1.053951,
+              "running": 1,
+              "done": 424
+            },
+            "asymmetric0": {
+              "oldest_outstanding_s": 9.141739,
+              "running": 6,
+              "done": 2164
+            }
+          },
+          "relay_auth_lookup_seconds_sum": 0.8152591950000003,
+          "relay_claim_duration_seconds_sum": 0.0,
+          "relay_claim_duration_seconds_count": 0.0,
+          "relay_db_pool_acquired": 1.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.229670252,
+          "relay_db_pool_waits_total": 32.0,
+          "relay_scheduler_operation_duration_seconds_sum": 0.030740163,
+          "relay_submit_begin_seconds_sum": 0.41551014000000114,
+          "relay_submit_policy_seconds_sum": 1.4142657820000015,
+          "relay_submit_transaction_seconds_sum": 6.3737044109999905,
+          "relay_submit_write_seconds_sum": 1.501148395000001,
+          "workers": [
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 9.429693104999991,
+              "relay_claim_duration_seconds_count": 2892.0,
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.1094815,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            },
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 8.886953097000003,
+              "relay_claim_duration_seconds_count": 2882.0,
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077309248,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            }
+          ],
+          "load_average": [
+            5.89111328125,
+            9.28955078125,
+            10.3623046875
+          ],
+          "active_handlers": 7.0,
+          "elapsed_seconds": 21.8
+        },
+        {
+          "db_epoch": 1797202321.086148,
+          "locks": 0,
+          "checkpoints": 1,
+          "autovacuum": 3,
+          "wait_events": null,
+          "active_claims": 0,
+          "db_blocks_read": 409,
+          "deadlocks": 0,
+          "connections": 21,
+          "jobs_bytes": 4112384,
+          "attempts_bytes": 1114112,
+          "tenants": {
+            "asymmetric1": {
+              "oldest_outstanding_s": 0.91868,
+              "running": 1,
+              "done": 490
+            },
+            "asymmetric0": {
+              "oldest_outstanding_s": 10.289172,
+              "running": 6,
+              "done": 2510
+            }
+          },
+          "relay_auth_lookup_seconds_sum": 0.9201766619999994,
+          "relay_claim_duration_seconds_sum": 0.0,
+          "relay_claim_duration_seconds_count": 0.0,
+          "relay_db_pool_acquired": 2.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.229670252,
+          "relay_db_pool_waits_total": 32.0,
+          "relay_scheduler_operation_duration_seconds_sum": 0.034026663,
+          "relay_submit_begin_seconds_sum": 0.47116964300000086,
+          "relay_submit_policy_seconds_sum": 1.6681291640000002,
+          "relay_submit_transaction_seconds_sum": 7.547880546000001,
+          "relay_submit_write_seconds_sum": 1.7062765660000032,
+          "workers": [
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 9.993975681000004,
+              "relay_claim_duration_seconds_count": 3152.0,
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.1094815,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            },
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 9.441035314000004,
+              "relay_claim_duration_seconds_count": 3164.0,
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077309248,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            }
+          ],
+          "load_average": [
+            5.89111328125,
+            9.28955078125,
+            10.3623046875
+          ],
+          "active_handlers": 7.0,
+          "elapsed_seconds": 25.03
+        },
+        {
+          "db_epoch": 1797202324.324874,
+          "locks": 0,
+          "checkpoints": 1,
+          "autovacuum": 3,
+          "wait_events": [
+            "ClientRead"
+          ],
+          "active_claims": 2,
+          "db_blocks_read": 409,
+          "deadlocks": 0,
+          "connections": 21,
+          "jobs_bytes": 4612096,
+          "attempts_bytes": 1187840,
+          "tenants": {
+            "asymmetric1": {
+              "oldest_outstanding_s": 1.05503,
+              "running": 1,
+              "done": 554
+            },
+            "asymmetric0": {
+              "oldest_outstanding_s": 11.346169,
+              "running": 6,
+              "done": 2867
+            }
+          },
+          "relay_auth_lookup_seconds_sum": 1.0102733649999998,
+          "relay_claim_duration_seconds_sum": 0.0,
+          "relay_claim_duration_seconds_count": 0.0,
+          "relay_db_pool_acquired": 2.0,
+          "relay_db_pool_limit": 8.0,
+          "relay_db_pool_wait_seconds_total": 0.229670252,
+          "relay_db_pool_waits_total": 32.0,
+          "relay_scheduler_operation_duration_seconds_sum": 0.034741245999999996,
+          "relay_submit_begin_seconds_sum": 0.5190212860000011,
+          "relay_submit_policy_seconds_sum": 1.76632604,
+          "relay_submit_transaction_seconds_sum": 8.528765716999997,
+          "relay_submit_write_seconds_sum": 1.900964719000004,
+          "workers": [
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 10.437199925999996,
+              "relay_claim_duration_seconds_count": 3433.0,
+              "relay_db_pool_acquired": 1.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.1094815,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            },
+            {
+              "relay_auth_lookup_seconds_sum": 0.0,
+              "relay_claim_duration_seconds_sum": 9.886679954,
+              "relay_claim_duration_seconds_count": 3436.0,
+              "relay_db_pool_acquired": 0.0,
+              "relay_db_pool_limit": 8.0,
+              "relay_db_pool_wait_seconds_total": 0.077309248,
+              "relay_db_pool_waits_total": 6.0,
+              "relay_scheduler_operation_duration_seconds_sum": 0.0,
+              "relay_submit_begin_seconds_sum": 0.0,
+              "relay_submit_policy_seconds_sum": 0.0,
+              "relay_submit_transaction_seconds_sum": 0.0,
+              "relay_submit_write_seconds_sum": 0.0
+            }
+          ],
+          "load_average": [
+            5.8994140625,
+            9.23486328125,
+            10.33642578125
+          ],
+          "active_handlers": 6.0,
+          "elapsed_seconds": 28.25
+        }
+      ],
+      "results": [
+        {
+          "status": {
+            "201": 4950
+          },
+          "retried_503": 0,
+          "admissions_s": 165.0,
+          "slowest_posts": [
+            {
+              "elapsed_s": 13.844,
+              "ms": 152.31,
+              "parent_ms": 144.49,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 13.838,
+              "ms": 149.92,
+              "parent_ms": 133.7,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 13.832,
+              "ms": 139.45,
+              "parent_ms": 129.29,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 13.826,
+              "ms": 135.49,
+              "parent_ms": 90.91,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 15.056,
+              "ms": 127.78,
+              "parent_ms": 78.35,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 13.85,
+              "ms": 107.99,
+              "parent_ms": 0.01,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 13.856,
+              "ms": 107.33,
+              "parent_ms": 0.76,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 4.946,
+              "ms": 105.48,
+              "parent_ms": 0.01,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 13.897,
+              "ms": 103.06,
+              "parent_ms": 96.66,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 13.892,
+              "ms": 102.49,
+              "parent_ms": 91.46,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 13.906,
+              "ms": 98.88,
+              "parent_ms": 94.92,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 13.819,
+              "ms": 98.04,
+              "parent_ms": 0.01,
+              "retries": 0
+            }
+          ],
+          "enqueue_ms": [
+            2.598,
+            7.78,
+            33.285
+          ],
+          "completion_s": 103.77800362946272,
+          "longest_completion_gap_s": 0.16435,
+          "first_attempt_ms": [
+            52.0965,
+            54.6781,
+            62.52355000000002
+          ],
+          "eligible_wait_ms": [
+            2263.8725,
+            15233.520050000001,
+            16274.47959
+          ],
+          "wait_ms": [
+            9554.532500000001,
+            16554.4706,
+            17639.17397
+          ],
+          "e2e_ms": [
+            9606.806499999999,
+            16609.44395,
+            17696.76422
+          ]
+        },
+        {
+          "status": {
+            "201": 600
+          },
+          "retried_503": 0,
+          "admissions_s": 20.0,
+          "slowest_posts": [
+            {
+              "elapsed_s": 13.853,
+              "ms": 76.82,
+              "parent_ms": 0.01,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 15.002,
+              "ms": 70.9,
+              "parent_ms": 0.0,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 13.904,
+              "ms": 53.32,
+              "parent_ms": 0.01,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 4.954,
+              "ms": 46.38,
+              "parent_ms": 0.01,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 22.901,
+              "ms": 28.89,
+              "parent_ms": 0.01,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 15.053,
+              "ms": 25.12,
+              "parent_ms": 19.7,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 5.004,
+              "ms": 25.01,
+              "parent_ms": 0.01,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 28.755,
+              "ms": 24.43,
+              "parent_ms": 0.01,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 0.002,
+              "ms": 23.18,
+              "parent_ms": 0.01,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 2.851,
+              "ms": 21.58,
+              "parent_ms": 0.01,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 23.903,
+              "ms": 17.97,
+              "parent_ms": 0.01,
+              "retries": 0
+            },
+            {
+              "elapsed_s": 12.902,
+              "ms": 15.42,
+              "parent_ms": 0.01,
+              "retries": 0
+            }
+          ],
+          "enqueue_ms": [
+            2.386,
+            6.82,
+            25.015
+          ],
+          "completion_s": 19.507121367261938,
+          "longest_completion_gap_s": 0.306121,
+          "first_attempt_ms": [
+            51.930499999999995,
+            54.690749999999994,
+            68.61112999999999
+          ],
+          "eligible_wait_ms": [
+            2.7954999999999997,
+            13.94305,
+            22.62135999999999
+          ],
+          "wait_ms": [
+            522.132,
+            1025.7625,
+            1067.97597
+          ],
+          "e2e_ms": [
+            608.5999999999999,
+            1079.2999499999999,
+            1121.04414
+          ]
+        }
+      ],
+      "expired_attempts": 0
+    }
+  ]
+}

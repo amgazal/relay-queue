@@ -30,7 +30,7 @@ const service = http.createServer(async (req, res) => {
       });
       return res.end(data);
     }
-    if (!/^\/v1\/[a-z0-9/-]+$/i.test(path) && !["/observer","/observer/audit"].includes(path)) return send(res, 404, {});
+    if (!/^\/v1\/[a-z0-9/-]+$/i.test(path) && !["/observer","/observer/audit","/observer/retention"].includes(path)) return send(res, 404, {});
     if (!req.headers.authorization || req.headers["x-relay-ui"] !== "1") return send(res, 401, {});
     if (req.method !== "GET" && req.headers.origin !== origin) return send(res, 403, {});
     let size = 0;

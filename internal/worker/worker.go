@@ -69,8 +69,18 @@ func (w *Worker) Run(ctx context.Context) {
 	}
 }
 
+// Slow empty scans can dominate database time behind a dense held prefix.
+// Limit their duty cycle per slot. No state is cached across polls.
+func idleDelay(poll, elapsed time.Duration) time.Duration {
+	if elapsed < 5*time.Millisecond {
+		return poll
+	}
+	return max(poll, 4*min(elapsed, 25*time.Millisecond))
+}
+
 func (w *Worker) slot(poll, active context.Context) {
 	for poll.Err() == nil {
+		started := time.Now()
 		claims, err := w.q.Claim(poll, w.cfg.ID, 1, w.cfg.Lease)
 		if poll.Err() != nil {
 			return
@@ -85,7 +95,7 @@ func (w *Worker) slot(poll, active context.Context) {
 		select {
 		case <-poll.Done():
 			return
-		case <-time.After(w.cfg.Poll):
+		case <-time.After(idleDelay(w.cfg.Poll, time.Since(started))):
 		}
 	}
 }

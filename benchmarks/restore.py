@@ -70,6 +70,7 @@ def drill(src, dst):
     code, replay = request(client, "jobs", pending)
     assert code == 200 and replay["id"] == job["id"]
     assert request(client, "jobs", dict(pending, payload={"changed": True}))[0] == 409
+    current_key=client.env["RELAY_API_KEY"]
     client.env["RELAY_API_KEY"] = old
     assert request(client, "jobs")[0] == 401
     dst.wait(lambda: dst.history(active) == ["expired", "succeeded"], seconds=90)
@@ -77,6 +78,12 @@ def drill(src, dst):
     assert all(dst.history(step)==["succeeded"] for step in chain[1:])
     assert dst.sql("""SELECT count(*) FROM jobs c JOIN jobs p ON c.predecessor_id=p.id
         JOIN job_attempts a ON a.job_id=c.id WHERE a.started_at>=p.completed_at""")=="4"
+    client.env["RELAY_API_KEY"]=current_key
+    # Preserve the predecessor on replay after the entire restored chain drains.
+    linked=dict(pending,idempotency_key="child-3",predecessor_id=chain[-2])
+    code,replayed=request(client,"jobs",linked)
+    assert code==200 and replayed["id"]==chain[-1]
+    assert request(client,"jobs",dict(linked,predecessor_id=chain[0]))[0]==409
     assert dst.history(expired) == ["expired", "succeeded"]
     assert dst.history(job["id"]) == ["succeeded"]
     assert dst.history(delayed["id"]) == ["succeeded"]

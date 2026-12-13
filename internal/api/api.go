@@ -108,9 +108,11 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 	handle("GET /v1/jobs/{id}/dependencies", s.dependencies)
 	handle("GET /v1/audit", s.audit)
 	handle("GET /v1/overview", s.overview)
+	handle("GET /v1/recovery", s.recovery)
 	handle("GET /v1/jobs/{id}/attempts", s.attempts)
 	if policy.Observer != "" {
 		handle("GET /observer/audit", s.audit)
+		handle("GET /observer/retention", s.retention)
 		handle("GET /observer", s.observer)
 	}
 	handle("POST /v1/schedules/{id}/resume", s.schedule)
@@ -185,12 +187,14 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 			var owner string
 			actor := "legacy"
 			if ok && token != "" && len(r.Header.Values("Authorization")) == 1 {
+				lookup := time.Now()
 				var err error
 				if key != "" && subtle.ConstantTimeCompare(got[:], digest[:]) == 1 {
 					err = pool.QueryRow(ctx, "SELECT id::text FROM applications WHERE id=$1 AND status='active'", application.Legacy).Scan(&owner)
 				} else {
 					err = pool.QueryRow(ctx, "SELECT a.id::text,k.id::text FROM application_keys k JOIN applications a ON a.id=k.application_id WHERE k.digest=$1 AND k.revoked_at IS NULL AND a.status='active'", got[:]).Scan(&owner, &actor)
 				}
+				m.AuthTime.Observe(time.Since(lookup).Seconds())
 				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 					dbError(w, err)
 					return

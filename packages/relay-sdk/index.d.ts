@@ -23,6 +23,7 @@ export class RelayClient {
   cancel(id:string,signal?:AbortSignal):Promise<Job>;
   retry(id:string,signal?:AbortSignal):Promise<Job>;
   overview(range?:"1h"|"24h"|"7d",signal?:AbortSignal):Promise<Overview>;
+  recovery(filters?:{reason?:HoldReason;blocker?:string;after?:string},signal?:AbortSignal):Promise<RecoveryPage>;
   audit(filters?:{action?:string;resource_id?:string;before?:string;from?:string;to?:string},signal?:AbortSignal):Promise<{events:AuditEvent[];next_cursor:string|null}>;
   stats(signal?:AbortSignal):Promise<{counts:Record<JobStatus,number>;queue_depth:number;completions_last_60s:number}>;
   dependencies(id:string,cursor?:string,signal?:AbortSignal):Promise<Dependencies>;
@@ -57,4 +58,11 @@ export interface DependencyNode {
 }
 export interface Dependencies {
   as_of:string; lineage:DependencyNode[]; children:DependencyNode[]; next_cursor:string|null;
+}
+
+export type HoldReason="dead"|"cancelled"|"waiting";
+export interface RecoveryPage {
+  as_of:string; application_id:string; total:number; oldest_seconds:number; next_cursor:string|null;
+  jobs:{id:string; predecessor_id:string; blocker:string; blocker_status:JobStatus;
+    attempt_count:number; age_seconds:number; affected:number; reason:HoldReason}[];
 }

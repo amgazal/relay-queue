@@ -44,16 +44,30 @@ def burst(compose):
             assert response.status==201
             return json.load(response)["id"]
 
+    def workflow(body=None):
+        req=urllib.request.Request(base+("/workflow" if body else "/state"),
+            json.dumps(body).encode() if body else None,
+            {"Origin":"http://127.0.0.1:4181","Host":"127.0.0.1:4181","X-Reports":"1"})
+        with urllib.request.urlopen(req,timeout=10) as response:
+            return json.load(response)
+    flow=workflow({"mode":"repair"})["id"]
+    for _ in range(60):
+        steps=workflow()["flows"][0]["steps"]
+        if steps[2]["node"]["status"]=="dead":
+            break
+        time.sleep(.25)
+    assert [s["node"]["eligibility"] for s in steps][-3:]==["dead","dependency","dependency"]
     with ThreadPoolExecutor(6) as pool:
         ids=set(pool.map(send,range(240)))
     assert len(ids)==240
+    workflow({"mode":"resume","id":flow})
 
 
 def verify(compose):
     def query(sql):
         return compose("exec","-T","db","psql","-XqAt","-U","relay","-c",sql)
     for _ in range(100):
-        if query("SELECT count(*) FROM jobs WHERE queue_name='reports' AND state='succeeded'")=="240":
+        if query("SELECT count(*) FROM jobs WHERE queue_name='reports' AND state='succeeded'")=="245":
             break
         time.sleep(1)
     else:
@@ -73,11 +87,16 @@ def verify(compose):
     report["csv_count"]=int(compose("exec","-T","reports","node","-e",
         """const db=new (require('node:sqlite').DatabaseSync)('/data/reports.db',{readOnly:true});
         console.log(db.prepare('SELECT count(*) n FROM reports').get().n)"""))
+    report["recovered_steps"]=int(compose("exec","-T","reports","node","-e",
+        """const db=new (require('node:sqlite').DatabaseSync)('/data/reports.db',{readOnly:true});
+        for(const t of ['documents','exports','notices']) if(db.prepare('SELECT count(*) n FROM '+t).get().n!==1)process.exit(1);
+        console.log(db.prepare('SELECT count(*) n FROM steps WHERE receipt IS NOT NULL').get().n)"""))
+    assert report["recovered_steps"]==5
     print(report,flush=True)
     assert report["csv_count"]==240 and report["ledger_peak"]<=3
     assert any(t["ledger_running"] and t["attempt"]==1 for t in report["tickets"])
     assert report["tickets"][-1]["outcome"]=="succeeded" and report["tickets"][-1]["attempt"]>=2
-    (ROOT/"benchmarks/phase16-combined.json").write_text(json.dumps(report,indent=2)+"\n")
+    (ROOT/"benchmarks/phase17-combined.json").write_text(json.dumps(report,indent=2)+"\n")
 
 
 if __name__=="__main__":

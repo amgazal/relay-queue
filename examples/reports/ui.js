@@ -49,6 +49,15 @@ function renderFlows(flows) {
     }
     card.append(path);
     const repair=f.steps[2].node?.status==="dead";
+    if(repair){
+      card.append(line("p","Report prerequisite "+f.steps[2].job));
+      if(f.repaired) card.append(line("p","Repaired. Inspect the failed prerequisite in Relay Recovery and retry it."));
+      else {
+        const fix=line("button","Repair only");
+        fix.onclick=()=>action("/workflow",{id:f.id,mode:"fix"});
+        card.append(fix);
+      }
+    }
     if(repair || f.steps.some(s=>!s.job)) {
       const button=line("button",repair?"Repair and retry report":"Resume publishing");
       button.onclick=()=>action("/workflow",{id:f.id,mode:repair?"resume":"publish"});

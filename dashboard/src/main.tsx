@@ -1,3 +1,5 @@
+import { Recovery, Retention, type Preview } from './Recovery';
+import type { RecoveryPage } from '../../packages/relay-sdk/index';
 import React, { useEffect, useState, FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
@@ -117,7 +119,7 @@ function Console({
   operator: boolean;
   exit: () => void;
 }) {
-  const views = operator ? ['Applications', 'Workers', 'Audit'] : ['Overview', 'Jobs', 'Schedules', 'Queues', 'Audit', 'API reference'];
+  const views = operator ? ['Applications', 'Workers', 'Audit','Retention'] : ['Overview', 'Jobs', 'Schedules', 'Queues', 'Audit', 'API reference','Recovery'];
   const [search, find] = useState('');
   const [view, go] = useState(views[0]),
     [range, setRange] = useState('1h'),
@@ -125,6 +127,8 @@ function Console({
   const [info, summary] = useState<Overview>(),
     [stats, count] = useState<Stats>(),
     [fleet, observe] = useState<Fleet>();
+  const [held,setHeld]=useState<RecoveryPage>();
+  const [preview,setPreview]=useState<Preview>();
   const [page, show] = useState<Page>(),
     [stack, paginate] = useState(['']),
     [filters, filter] = useState('');
@@ -153,6 +157,7 @@ function Console({
     const result = await res.json();
     if (res.status === 401) {
       online(false);
+      setHeld(undefined); setPreview(undefined);
       summary(undefined);
       count(undefined);
       observe(undefined);
@@ -165,6 +170,7 @@ function Console({
     return result;
   };
   function navigate(v: string, query = '') {
+    setHeld(undefined); setPreview(undefined);
     go(v);
     filter(query);
     paginate(['']);
@@ -183,7 +189,15 @@ function Console({
     async function refresh() {
       working(true);
       try {
-        if (view === 'Audit') {
+        if (view==='Recovery'){
+          const params=new URLSearchParams(filters);
+          if(cursor)params.set('after',cursor);
+          const data=await api<RecoveryPage>(base+'recovery?'+params);
+          if(live)setHeld(data);
+        } else if (view==='Retention'){
+          const data=await api<Preview>('/observer/retention?'+filters);
+          if(live)setPreview(data);
+        } else if (view === 'Audit') {
           const params = new URLSearchParams(filters);
           if (cursor) params.set('before',cursor);
           const data = await api<Page>((operator ? '/observer/' : base) + 'audit?' + params);
@@ -326,7 +340,7 @@ function Console({
       {logo}
       <small>{operator ? 'Operations' : 'Workspace'}</small>
       <nav>{views.map((v, i) => <button key={v} aria-current={v === view ? 'page' : undefined} onClick={() => navigate(v)}>
-          <span aria-hidden>{(operator ? ['▥', '◉', '≡'] : ['⊞', '☷', '◷', '≋', '≡', '⌘'])[i]}</span>
+          <span aria-hidden>{(operator ? ['▥', '◉', '≡','◷'] : ['⊞', '☷', '◷', '≋', '≡', '⌘','↻'])[i]}</span>
           {v}
         </button>)}</nav>
       <footer>
@@ -352,13 +366,28 @@ function Console({
         <div className="title">
           <div>
             <h1>{job ? 'Job details' : view}</h1>
-            <p>{operator ? 'Read-only fleet snapshot' : info ? 'Updated ' + stamp(info.as_of) + ' UTC · ' + (info.limit || 'Unlimited') + ' submissions/min' : 'Application access'}</p>
+            <p>{operator ? 'Read-only fleet snapshot' : view==='Recovery' ? 'Dependency waiting and intervention' : info ? 'Updated ' + stamp(info.as_of) + ' UTC · ' + (info.limit || 'Unlimited') + ' submissions/min' : 'Application access'}</p>
           </div>
-          {connected && !operator && !job && view !== 'Audit' && view !== 'API reference' && <button className="primary" onClick={() => open(schedules ? 'schedule' : 'job')}>＋ {schedules ? 'New schedule' : 'Submit job'}</button>}
+          {connected && !operator && !job && view !== 'Recovery' && view !== 'Audit' && view !== 'API reference' && <button className="primary" onClick={() => open(schedules ? 'schedule' : 'job')}>＋ {schedules ? 'New schedule' : 'Submit job'}</button>}
         </div>
         {error && <div role="alert">{error} {info || fleet ? 'Displayed data may be stale.' : ''}</div>}
         {notice && <p role="status">{notice}</p>}
         {busy && <small role="status">Refreshing…</small>}
+        {view==='Retention' && preview && <Retention data={preview} change={d=>navigate('Retention','days='+d)}/>}
+        {view==='Recovery' && held && <>
+          <Recovery data={held} filters={filters} change={q=>navigate('Recovery',q)} select={async id=>{
+            try {
+              const j=await api<Detail>(base+'jobs/'+id);
+              navigate('Jobs');
+              inspect(j);
+            } catch(e){warn((e as Error).message)}
+          }}/>
+          <div className="actions">
+            <button disabled={stack.length===1} onClick={()=>paginate(stack.slice(0,-1))}>Previous held jobs</button>
+            <span>Page {stack.length}</span>
+            <button disabled={!held.next_cursor} onClick={()=>paginate([...stack,held.next_cursor!])}>More held jobs</button>
+          </div>
+        </>}
         {view === 'Overview' && stats && info && <>
           <div className="cards">{Object.entries({
               Total: Object.values(stats.counts).reduce((a, b) => a + b, 0),

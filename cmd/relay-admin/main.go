@@ -14,8 +14,11 @@ import (
 )
 
 func run(args []string) error {
+	if len(args) == 2 && args[0] == "retention" {
+		return preview(args[1])
+	}
 	if len(args) < 2 || (args[0] != "policy" && len(args) != 2) {
-		return errors.New("usage: relay-admin create NAME | issue APP_ID | revoke KEY_ID | disable APP_ID | policy APP_ID [--concurrency N --priority N --queues LIST --budget N]")
+		return errors.New("usage: relay-admin retention DAYS | create NAME | issue APP_ID | revoke KEY_ID | disable APP_ID | policy APP_ID [--concurrency N --priority N --queues LIST --budget N]")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

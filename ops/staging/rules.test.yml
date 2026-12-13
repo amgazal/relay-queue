@@ -26,3 +26,23 @@ tests:
         exp_samples:
           - labels: relay:completion_rate_5m
             value: 1
+  - interval: 30s
+    input_series:
+      - series: 'relay_recovery_snapshot{measure="dead_parents"}'
+        values: '1+0x14'
+      - series: 'relay_recovery_snapshot{measure="oldest_seconds"}'
+        values: '3601+0x14'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: RelayPrerequisiteBlocked
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: RelayPrerequisiteBlocked
+        exp_alerts:
+          - exp_annotations:
+              summary: Inspect failed and cancelled prerequisites in Recovery and verify receiver receipts.
+      - eval_time: 6m
+        alertname: RelayDependencyAging
+        exp_alerts:
+          - exp_annotations:
+              summary: Check whether the oldest prerequisite is deliberately delayed before intervening.
