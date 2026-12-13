@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Relay application API",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": "Bearer scopes ownership. 1 MiB JSON bodies. Admission limits include recent jobs per application, separate enabled and rolling schedule creation ceilings, and a global active limit. Execution is at least once. Deduplicate effects by stable event ID."
   },
   "servers": [
@@ -1687,6 +1687,92 @@
           }
         ]
       }
+    },
+    "/v1/jobs/{id}/dependencies": {
+      "get": {
+        "summary": "Root-to-job lineage and up to 25 direct children. Pass next_cursor as after for more.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dependencies"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Check field types, dates, UUIDs or pagination.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Supply a valid active application bearer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable to this application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable. Reconcile ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "after",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1737,6 +1823,11 @@
           "idempotency_key": {
             "type": "string",
             "description": "Nonblank, up to 256 bytes. Unique within application."
+          },
+          "predecessor_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Immutable existing same-application job. Up to 64 links. Requires committed success."
           }
         },
         "required": [
@@ -1786,6 +1877,11 @@
           "scheduled_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "predecessor_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Immutable existing same-application job. Up to 64 links. Requires committed success."
           }
         },
         "required": [
@@ -1875,6 +1971,11 @@
           "occurrence_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "predecessor_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Immutable existing same-application job. Up to 64 links. Requires committed success."
           }
         },
         "required": [
@@ -2470,6 +2571,110 @@
           "applications",
           "workers"
         ]
+      },
+      "DependencyNode": {
+        "type": "object",
+        "required": [
+          "id",
+          "predecessor_id",
+          "depth",
+          "type",
+          "status",
+          "eligibility",
+          "attempt_count",
+          "scheduled_at",
+          "completed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "predecessor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "depth": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "dead",
+              "cancelled"
+            ]
+          },
+          "eligibility": {
+            "type": "string",
+            "enum": [
+              "dependency",
+              "scheduled",
+              "eligible",
+              "restricted",
+              "capacity",
+              "succeeded",
+              "dead",
+              "running",
+              "cancelled"
+            ]
+          },
+          "attempt_count": {
+            "type": "integer"
+          },
+          "scheduled_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "Dependencies": {
+        "type": "object",
+        "required": [
+          "lineage",
+          "children",
+          "as_of",
+          "next_cursor"
+        ],
+        "properties": {
+          "lineage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DependencyNode"
+            }
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DependencyNode"
+            }
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       }
     },
     "securitySchemes": {

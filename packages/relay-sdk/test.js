@@ -35,6 +35,11 @@ test("wire contract, errors, aborts and explicit replays",async()=>{
       ["GET","/v1/jobs/"+id+"/attempts?before=5"],["GET","/v1/stats"],
       ["POST","/v1/schedules"],["GET","/v1/schedules?limit=4"],
       ["DELETE","/v1/schedules/"+id],["POST","/v1/schedules/"+id+"/resume"]]);
+    reply=JSON.stringify({...job,predecessor_id:id});
+    await client.submit({...input,predecessor_id:id});
+    assert.equal(JSON.parse(requests.at(-1)[3]).predecessor_id,id);
+    await client.dependencies(id,id);
+    assert.equal(requests.at(-1)[1],"/v1/jobs/"+id+"/dependencies?after="+id);
     await client.overview("24h");
     await client.audit({action:"job.cancel",before:"42"});
     assert.deepEqual(requests.slice(-2).map(r=>r.slice(0,2)),[

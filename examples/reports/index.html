@@ -9,9 +9,19 @@ form{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:30px 0}
 button,select{font:inherit;border:1px solid #c3cfc8;padding:11px;border-radius:7px;background:white}
 a{color:#175a4a;font-weight:600;font-size:14px}button{background:#155f52;color:white;cursor:pointer}section{display:grid;grid-template-columns:1fr 1fr;gap:24px}
 article{display:grid;gap:9px;overflow-wrap:anywhere}pre{line-height:1.6;margin:0;background:#eef5ef;padding:12px}h2{font-size:18px}
+#flows ol{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:0;list-style:none}
+#flows li{padding:12px;border-radius:7px;background:#f3f4ef;border-top:4px solid #acb9b5}
+#flows li[data-state=succeeded]{border-color:#228565}#flows li[data-state=dead]{border-color:#ad3e20}
+#flows small{display:block}#flows button{justify-self:start}
+@media(max-width:730px){#flows ol{grid-template-columns:1fr}}
 @media(max-width:730px){section{grid-template-columns:1fr}main{margin:20px auto}}
 </style><header>▥　Ledger　 /　 Reports</header>
 <main><h1>Sales by region</h1><p>Generate a CSV from the local sample orders. Each report is saved by event ID.</p>
 <form><label for="mode">Delivery</label><select id="mode"><option value="immediate">Run now</option><option value="delayed">In 5 seconds</option><option value="recurring">Every minute · UTC</option><option value="recover">Fail once after saving</option></select>
 <button>Request report</button></form><div role="status"></div>
+<h2>Reporting workflows</h2>
+<form id="workflow"><label for="scenario">Run scenario</label>
+<select id="scenario"><option value="normal">Five stages</option><option value="retry">Retry aggregation</option><option value="repair">Stop at report</option><option value="lost">Lose export acknowledgement</option></select>
+<button>Start workflow</button></form>
+<div id="flows"></div>
 <section><div><h2>Recent requests</h2><div id="requests"></div></div><div><h2>Saved reports</h2><div id="reports"></div></div></section></main><script src="/ui.js"></script></html>

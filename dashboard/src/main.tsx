@@ -1,6 +1,7 @@
 import React, { useEffect, useState, FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
+import { DependencyPanel } from './Dependencies';
 import type { AuditEvent, Overview, Job, Attempt, Schedule, JobStatus } from '../../packages/relay-sdk/index';
 type Detail = Job & {
   schedule_id?: string;
@@ -52,7 +53,7 @@ type Fleet = {
 };
 type Request = <T>(path: string, method?: string, data?: unknown) => Promise<T>;
 const actions:Record<string,string> = {
-  'job.retry':'Job retried','job.cancel':'Job cancelled','schedule.create':'Schedule created',
+  'job.link':'Predecessor linked','job.retry':'Job retried','job.cancel':'Job cancelled','schedule.create':'Schedule created',
   'schedule.edit':'Schedule changed','schedule.pause':'Schedule paused','schedule.resume':'Schedule resumed',
   'credential.issue':'Credential issued','credential.revoke':'Credential revoked','application.policy':'Application policy changed'
 };
@@ -65,12 +66,6 @@ const stamp = (t?: string | null) => t ? new Date(t).toLocaleString('en-GB', {
 const clock = (t: string) => new Date(t).toISOString().slice(11, 16);
 const ms = (n: number | null) => n == null ? '—' : n.toFixed(1) + ' ms';
 const rate = (n:number,total:number) => total ? (100*n/total).toFixed(1)+'%' : '—';
-function waitReason(j:Detail, info:Overview) {
-  if (Date.parse(j.scheduled_at)>Date.parse(info.as_of)) return 'Scheduled for a future time or retry.';
-  if (j.priority>info.max_priority || info.allowed_queues.length && !info.allowed_queues.includes(j.queue)) return 'Queue or priority restricted by current policy.';
-  if (info.max_concurrent && info.active>=info.max_concurrent) return 'Application at its execution limit at last observation.';
-  return 'Eligible at last observation. Worker availability and claim order are unknown.';
-}
 const fields = (e: FormEvent<HTMLFormElement>) => Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
 const logo = <div className="logo">
     <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
@@ -285,6 +280,7 @@ function Console({
       }, 'Create this recurring schedule?');
       return mutate('jobs', 'POST', {
         ...common,
+        predecessor_id: v.parent?.trim() || undefined,
         delay_seconds: +v.delay,
         max_attempts: +v.attempts,
         priority: +v.priority,
@@ -425,7 +421,7 @@ function Console({
           </section>
           <details>
             <summary>How metrics are counted</summary>
-            <p>Cards count retained jobs now. Queue depth includes delayed work. Execution uses attempts started in the selected window. Retries count starts after the first. Mean execution covers finished attempts. Shares use all starts in the window. Queue wait measures first eligibility to first start, including overdue occurrences. Execution includes finished attempts through recorded closure, including expiry. A dash means no samples.</p>
+            <p>Cards count retained jobs now. Queue depth includes delayed work. Execution uses attempts started in the selected window. Retries count starts after the first. Mean execution covers finished attempts. Shares use all starts in the window. Queue wait measures the later of parent success and initial due time to first start, including overdue occurrences. Execution includes finished attempts through recorded closure, including expiry. A dash means no samples.</p>
           </details>
           <section>
             <div className="row">
@@ -479,11 +475,20 @@ function Console({
             <p className="mono">{job.id}</p>
             <p>Application {info?.name} · {history?.application_id}</p>
             <p>Route {job.queue} · priority {job.priority} · {job.attempt_count} of {job.max_attempts} attempts · equal jitter from a {job.retry_initial_seconds}s base to a {job.retry_max_seconds}s cap</p>
-            <p>Eligibility · {stamp(job.scheduled_at)} UTC　Lease expires · {stamp(job.lease_expires_at)}</p>
+            <p>Scheduled time · {stamp(job.scheduled_at)} UTC　Lease expires · {stamp(job.lease_expires_at)}</p>
             {job.schedule_id && <p>Schedule {job.schedule_id} · occurrence {stamp(job.occurrence_at)} UTC</p>}
             <p>Sanitized payload · other values withheld</p>
             <pre>{JSON.stringify(history?.payload, null, 2)}</pre>
           </section>
+          <DependencyPanel key={job.id} id={job.id} read={api} refresh={tick} select={async id=>{
+            try {
+              const next=await api<Detail>(base+'jobs/'+id);
+              show(undefined);
+              record(undefined);
+              inspect(next);
+              say('');
+            } catch { warn('Could not open related job.'); }
+          }}/>
           <section>
             <h2>{job.type === 'webhook.deliver' ? 'Webhook delivery' : 'Execution'} timeline · UTC</h2>
             <ol>
@@ -512,7 +517,7 @@ function Console({
               {job.completed_at && <li>{stamp(job.completed_at)} · Completed</li>}
             </ol>
             {page?.next_cursor && <button onClick={()=>navigate('Audit','resource_id='+job.id)}>All management events</button>}
-            {job.status === 'queued' && info && <p>{waitReason(job,info)}</p>}
+
             {job.status === 'dead' && <p>Automatic execution stopped. Check the receiver’s receipt before retrying.</p>}
           </section>
         </>}
@@ -630,6 +635,9 @@ function Console({
             <textarea name="payload" defaultValue="{}" required />
           </label>
           {modal === 'job' && <>
+            <label>Predecessor UUID (optional)
+              <input name="parent" pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" title="Use a job UUID from this application" />
+            </label>
             <label>Idempotency key
               <input name="key" defaultValue={crypto.randomUUID()} required />
             </label>

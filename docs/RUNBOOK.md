@@ -81,7 +81,7 @@ The local deployment has one database, separately issued application credentials
 
 ## Execution policy
 
-Back up and test restoration, drain workers and stop API processes before applying 008. Budget for blocking index builds. Reapply runtime and operator grants, keep the schema trusted and verify migrations 1–8. Start matching binaries and check reporting workers, submitted canaries, attempt history and audit visibility. Rollback requires a coordinated database restore. Keep API and worker logins separate from the migration owner and operator.
+Back up and test restoration, drain workers and stop API processes before applying 008 and 009. Budget for blocking index builds. Reapply runtime and operator grants, keep the schema trusted and verify migrations 1–9. Start matching binaries and check reporting workers, submitted canaries, attempt history and audit visibility. Rollback requires a coordinated database restore. Keep API and worker logins separate from the migration owner and operator.
 
 With an operator database connection and the administrative binary, patch only the required fields.
 
@@ -93,3 +93,9 @@ relay-admin policy "$APP_ID" --concurrency 0 --priority 1000 --queues '*'
 The second command retains the budget. Zero budget removes the per-minute and associated schedule ceilings. Priority ceilings range from 0 to 1000. Supply at most 64 valid routes without spaces. Concurrent changes to separate fields compose. On the same field the last serialized writer wins. Verify using the application overview or observer audit. Reducing capacity drains naturally. To suspend intake use the existing credential controls. Disabling application authentication alone does not cancel durable work.
 
 For a backlog check UTC eligibility, queue/priority permission, running rows versus cap, worker routing, heartbeats and lease expiry in order. A stale worker might still be executing. Never delete a lease based on monitoring. Restore database access and let the reaper fence expired tokens. Before a manual retry, reconcile the receiver's receipt. Check the audit trail for recent policy changes. A previously restricted schedule can dispatch an overdue occurrence when reauthorized. Pause unwanted schedules first.
+
+## Held jobs
+
+Use `./relay dependencies ID --json` with the owning application's credentials. Follow the earliest unfinished ancestor. Check its attempts and receiver receipts before intervening. A dead parent can receive one extra attempt via `./relay retry ID --yes`. Pending children continue after success, so cancel unwanted pending branches first. Cancellation never cascades. For a cancelled parent inspect each page of children and cancel remaining queued descendants individually with `./relay cancel ID --yes`. Submit a replacement chain with new request keys only after reconciling existing effects. Retain the receiver's business deduplication identity for any replay of the same effect.
+
+Held jobs consume admission depth until resolved. For eligible backlog check worker heartbeat, queue subscriptions, hard limits, lease expiry and database health. A fresh poll sees committed success without running a repair script. Back up the complete database including ancestors and event history. Restore compatible application receipts before enabling delivery. Never delete parent rows to clear a backlog.

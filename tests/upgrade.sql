@@ -36,4 +36,10 @@ BEGIN
  IF EXISTS (SELECT FROM management_events) OR EXISTS (SELECT FROM applications WHERE max_concurrent<>0 OR max_priority<>1000 OR cardinality(allowed_queues)>0)
  THEN RAISE EXCEPTION 'unexpected policy or retroactive event'; END IF;
 END $$;
+\ir ../migrations/009_dependencies.sql
+DO $$
+BEGIN
+ IF EXISTS (SELECT FROM jobs WHERE predecessor_id IS NOT NULL OR dependency_depth<>0)
+ THEN RAISE EXCEPTION 'unexpected dependency'; END IF;
+END $$;
 ROLLBACK;

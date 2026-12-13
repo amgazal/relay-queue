@@ -89,6 +89,10 @@ export class RelayClient {
     return this.#request("GET","/v1/audit?"+new URLSearchParams(filters),undefined,signal);
   }
   stats(signal) { return this.#request("GET","/v1/stats",undefined,signal); }
+  dependencies(id, cursor, signal) {
+    const q = cursor ? "?after="+encodeURIComponent(cursor) : "";
+    return this.#request("GET",path(id)+"/dependencies"+q,undefined,signal);
+  }
   attempts(id, before, signal) {
     const q = before === undefined ? "" : "?before="+encodeURIComponent(before);
     return this.#request("GET",path(id)+"/attempts"+q,undefined,signal);

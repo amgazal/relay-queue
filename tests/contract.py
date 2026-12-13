@@ -24,7 +24,7 @@ def validate(value,s):
         for k,v in value.items():
             assert k in s["properties"], k
             validate(v,s["properties"][k])
-    if "items" in s:
+    if "items" in s and value is not None:
         for v in value:validate(v,s["items"])
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -52,6 +52,10 @@ one=schedules+"/{id}"
 for path in ["/healthz","/readyz","/v1/stats","/v1/overview",jobs,schedules]:check(path)
 job=check(jobs,"post",dict(type="demo.sleep",payload={},delay_seconds=60),code=201)["id"]
 check(item,ident=job)
+dependent=check(jobs,"post",dict(type="demo.sleep",payload={},predecessor_id=job),code=201)
+assert check(item+"/dependencies",ident=job)["children"][0]["id"]==dependent["id"]
+assert check(item+"/dependencies",ident=dependent["id"])["lineage"][-1]["eligibility"]=="dependency"
+check(item+"/cancel","post",ident=dependent["id"])
 check(item+"/cancel","post",ident=job)
 check(item+"/attempts",ident=job)
 check(item+"/retry","post",ident=job,code=409)

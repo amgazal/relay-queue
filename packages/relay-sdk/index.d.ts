@@ -1,10 +1,12 @@
 export type JSONValue = null | boolean | number | string | JSONValue[] | {[key:string]:JSONValue};
 export type JobStatus = "queued"|"running"|"succeeded"|"dead"|"cancelled";
 export interface Submission {
+  predecessor_id?:string;
   type:string; payload:JSONValue; queue?:string; priority?:number; delay_seconds?:number;
   retry_initial_seconds?:number; retry_max_seconds?:number; max_attempts?:number; idempotency_key?:string;
 }
 export interface Job {
+  predecessor_id?:string;
   id:string; type:string; queue:string; status:JobStatus; priority:number; attempt_count:number;
   max_attempts:number; scheduled_at:string; retry_initial_seconds?:number; retry_max_seconds?:number; schedule_id?:string; occurrence_at?:string; lease_expires_at?:string; created_at?:string; completed_at?:string; last_error?:string;
 }
@@ -23,6 +25,7 @@ export class RelayClient {
   overview(range?:"1h"|"24h"|"7d",signal?:AbortSignal):Promise<Overview>;
   audit(filters?:{action?:string;resource_id?:string;before?:string;from?:string;to?:string},signal?:AbortSignal):Promise<{events:AuditEvent[];next_cursor:string|null}>;
   stats(signal?:AbortSignal):Promise<{counts:Record<JobStatus,number>;queue_depth:number;completions_last_60s:number}>;
+  dependencies(id:string,cursor?:string,signal?:AbortSignal):Promise<Dependencies>;
   attempts(id:string,before?:number,signal?:AbortSignal):Promise<{attempts:Attempt[];application_id:string;payload:JSONValue}>;
   createSchedule(input:ScheduleInput,signal?:AbortSignal):Promise<Schedule>;
   schedules(filters?:{limit?:number;cursor?:string},signal?:AbortSignal):Promise<{schedules:Schedule[];next_cursor:string|null}>;
@@ -45,4 +48,13 @@ export interface Overview {
     execution_ms:number|null; queue_percentiles:number[]|null; execution_percentiles:number[]|null};
   queues:{name:string;pending:number;running:number}[];
   buckets:{start:string;completed:number}[];
+}
+
+export interface DependencyNode {
+  id:string; predecessor_id:string|null; depth:number; type:string; status:JobStatus;
+  eligibility:JobStatus|"dependency"|"scheduled"|"restricted"|"capacity"|"eligible";
+  attempt_count:number; scheduled_at:string; completed_at:string|null;
+}
+export interface Dependencies {
+  as_of:string; lineage:DependencyNode[]; children:DependencyNode[]; next_cursor:string|null;
 }

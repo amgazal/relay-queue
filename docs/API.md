@@ -14,6 +14,7 @@ The local base URL is `http://127.0.0.1:8080`. Supply `Authorization: Bearer <ke
 | priority | Integer from −1000 to 1000. Default 0. Higher runs first among eligible jobs. |
 | max_attempts | Integer from 1 to 1000. Default 5. |
 | delay_seconds | Integer from 0 to 31536000. Default 0. Relative to submission in PostgreSQL. |
+| predecessor_id | Optional UUID of one existing job owned by this application. Immutable. |
 | idempotency_key | Optional nonblank string up to 256 UTF-8 bytes. Unique within the application. |
 
 Example request:
@@ -32,7 +33,7 @@ The Location header points to the job. Identical replays receive HTTP 200 and cu
 
 ## Inspect and list
 
-`GET /v1/jobs/{id}` takes a UUID. Returns 200 with the same public fields as submission, plus `created_at`, and optional `completed_at` (successful completion) and `last_error` (most recent recorded handler error). The scheduled time is current eligibility and can move after failure. The API omits payload, worker identity, and ownership token. Handler authors should keep credentials and private payload data out of error messages.
+`GET /v1/jobs/{id}` takes a UUID. Returns 200 with the same public fields as submission, plus `created_at`, and optional `completed_at` (successful completion) and `last_error` (most recent recorded handler error). The scheduled time is a lower bound on eligibility and can move after failure. The API omits payload, worker identity, and ownership token. Handler authors should keep credentials and private payload data out of error messages.
 
 `GET /v1/jobs?status=queued&type=demo.wait&limit=25` returns a page. All parameters are optional. Valid statuses are queued, running, succeeded, dead, and cancelled. The type filter is exact. Limit is 1–100, default 25. An empty page is:
 
@@ -55,7 +56,7 @@ Send an empty body. Both return the updated job detail on success (200), 404 for
 
 `GET /v1/stats` returns application-scoped counts for all five states, queue_depth (all queued jobs including delayed jobs), running and dead counts, oldest_queued_age_seconds (since creation, null if empty), and completions_last_60s (successful completions during the trailing minute). All metrics come from a single database snapshot.
 
-`GET /healthz` returns 200 with `{"status":"alive"}`. `GET /readyz` returns 200 with `{"status":"ready"}` when the PostgreSQL session is writable, the migration ledger matches versions 1–8 and core relations resolve. Failure or a timeout after one second returns 503. Both probes are public.
+`GET /healthz` returns 200 with `{"status":"alive"}`. `GET /readyz` returns 200 with `{"status":"ready"}` when the PostgreSQL session is writable, the migration ledger matches versions 1–9 and core relations resolve. Failure or a timeout after one second returns 503. Both probes are public.
 
 ## Admission and errors
 
@@ -127,7 +128,7 @@ Migration 007 adds retry_initial_seconds (default 1) and retry_max_seconds (defa
 
 ## Execution and history
 
-Migration 008 adds operator-managed fields to `GET /v1/overview`. Zero `max_concurrent` removes the per-application ceiling. `active` counts running rows, including expired leases awaiting recovery. `eligible` counts due queued rows allowed by current queue and priority policy, whether or not a matching worker exists. `max_priority` defaults to 1000 and empty `allowed_queues` allows every route. `limit` remains submissions per minute. No application-facing endpoint writes these values.
+Migration 008 adds operator-managed fields to `GET /v1/overview`. Zero `max_concurrent` removes the per-application ceiling. `active` counts running rows, including expired leases awaiting recovery. `eligible` counts due queued rows with satisfied dependencies allowed by current queue and priority policy, whether or not a matching worker exists. `max_priority` defaults to 1000 and empty `allowed_queues` allows every route. `limit` remains submissions per minute. No application-facing endpoint writes these values.
 
 `activity.attempts` counts starts within the selected window. Divide retries or failed outcomes by that count for the displayed shares. Expiry is separate. The two percentile arrays contain p50, p95 and p99 milliseconds in order, or null for no samples. `queue_percentiles` uses eligible wait at the first start. For recurring jobs eligibility begins at the due tick. `execution_percentiles` measures start through recorded finish including lease recovery. These are continuous sample quantiles, not handler CPU times. Manual retries retain their attempt numbers.
 
@@ -136,3 +137,19 @@ A new job or schedule outside policy receives HTTP 403 with code `POLICY_DENIED`
 `GET /v1/audit` returns `events` and nullable `next_cursor`. Filter with exact `action`, `resource_id` UUID and RFC3339 `from` inclusive and `to` exclusive. Supply the returned cursor as `before` with the same filters. Pages contain at most 25 events in descending identity order. IDs are decimal strings. Identity allocation can precede commit, so refresh the newest page to catch concurrent changes. Only `GET /observer/audit` accepts an optional `application_id` UUID. It requires the observer bearer even for a single application. The observer routes are disabled unless configured.
 
 Actions include job.cancel, job.retry, schedule.create, schedule.edit, schedule.pause, schedule.resume, application.policy, credential.issue and credential.revoke. Successful changes include actor, owner, timestamp, resource identifier and selected before/after fields. No historical backfill occurs. Actor is the authenticating key UUID, legacy designation or database session role. It identifies a credential, which may be shared by multiple humans.
+
+## Job dependencies (migration 009)
+
+Send `predecessor_id` on job submission only. Omit for independent work. Responses to submission and individual reads include it when linked. A replay must match the original link, including absence. A different valid link on a used key conflicts (409). Parent validation runs first, so unknown and foreign parents give 404 even on replay. Malformed IDs and a 65th edge give 400. The existing rate, depth, type, priority and queue checks still apply.
+
+`GET /v1/jobs/{id}/dependencies` returns one application-scoped snapshot. It contains `as_of`, `lineage` from root through the requested node, `children` (up to 25 direct children in UUID order) and nullable `next_cursor`. Pass the returned UUID unchanged as `?after=...` to include the first unseen child. Refresh from the start after concurrent insertions. Follow child IDs to explore deeper branches. Unknown and foreign roots give 404.
+
+Nodes include id, predecessor_id, type, depth, attempt_count, scheduled_at, completed_at, status and eligibility. A queued node reports the first applicable condition in order.
+
+1. `dependency` while its direct parent lacks committed success. Inspect lineage for dead or cancelled ancestors.
+2. `scheduled` until the job's due time, including backoff.
+3. `restricted` for a current queue or priority restriction.
+4. `capacity` when running rows fill the application's hard limit.
+5. `eligible` otherwise. No worker or position is guaranteed.
+
+Other states report their lifecycle status. Overview eligibility counts work ready before the capacity check. First-attempt queue wait excludes time until both the schedule and predecessor permit release. A linked insert emits one transactional `job.link` event with the child as resource and predecessor UUID in the result. See [recovery](RUNBOOK.md#held-jobs).

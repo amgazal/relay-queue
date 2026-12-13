@@ -77,7 +77,7 @@ def verify(compose):
     assert report["csv_count"]==240 and report["ledger_peak"]<=3
     assert any(t["ledger_running"] and t["attempt"]==1 for t in report["tickets"])
     assert report["tickets"][-1]["outcome"]=="succeeded" and report["tickets"][-1]["attempt"]>=2
-    (ROOT/"benchmarks/phase15-combined.json").write_text(json.dumps(report,indent=2)+"\n")
+    (ROOT/"benchmarks/phase16-combined.json").write_text(json.dumps(report,indent=2)+"\n")
 
 
 if __name__=="__main__":

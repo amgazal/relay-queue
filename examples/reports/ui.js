@@ -28,6 +28,41 @@ $("form").onsubmit = e => {
     mode: $("#mode").value
   });
 };
+$("#workflow").onsubmit=e=>{
+  e.preventDefault();
+  action("/workflow",{mode:$("#scenario").value});
+};
+function renderFlows(flows) {
+  $("#flows").replaceChildren();
+  for(const f of flows) {
+    const card=line("article","");
+    card.append(line("strong", f.notice || "Sales by region · "+f.scenario),line("small",f.id));
+    const path=line("ol","");
+    for(const s of f.steps) {
+      const item=line("li",s.name);
+      const state=s.node?.eligibility || "unpublished";
+      item.dataset.state=state;
+      item.title=s.job || s.event;
+      item.append(line("small",state==="dependency"?"Waiting on parent":state),
+        line("small",s.deliveries+" deliveries · "+(s.receipt?1:0)+" receipt"));
+      path.append(item);
+    }
+    card.append(path);
+    const repair=f.steps[2].node?.status==="dead";
+    if(repair || f.steps.some(s=>!s.job)) {
+      const button=line("button",repair?"Repair and retry report":"Resume publishing");
+      button.onclick=()=>action("/workflow",{id:f.id,mode:repair?"resume":"publish"});
+      card.append(button);
+    }
+    if(f.csv) {
+      const download=line("a","Download workflow CSV");
+      download.href="data:text/csv;charset=utf-8,"+encodeURIComponent(f.csv);
+      download.download="regions-"+f.id+".csv";
+      card.append(download);
+    }
+    $("#flows").append(card);
+  }
+}
 let previous = "";
 async function refresh() {
   try {
@@ -38,6 +73,7 @@ async function refresh() {
     if (previous === text) return;
     const data = JSON.parse(text);
     previous = text;
+    renderFlows(data.flows);
     for (const key of ["requests", "reports"]) {
       const target = $("#" + key);
       target.replaceChildren();

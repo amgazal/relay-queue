@@ -25,11 +25,15 @@ def request(client, path, data=None, method=None):
             return err.code,json.load(err)
 
 
-def traffic(client, name, route, hz, seconds, start):
-    def post(i):
+def traffic(client, name, route, hz, seconds, start, chains=False):
+    def post(i,parent):
         began=time.monotonic()
         body={"type":"demo.sleep","queue":route,"payload":{},
             "delay_seconds":int(i%10==0),"idempotency_key":f"{name}-{i}"}
+        if parent is not None:
+            previous=parent.result()
+            assert previous[0] in (200,201)
+            body["predecessor_id"]=previous[1]
         for retry in range(5):
             status,data=request(client,"jobs",body)
             if status!=503:
@@ -40,7 +44,7 @@ def traffic(client, name, route, hz, seconds, start):
     with ThreadPoolExecutor(16) as pool:
         for i in range(hz*seconds):
             time.sleep(max(0,start+i/hz-time.monotonic()))
-            work.append(pool.submit(post,i))
+            work.append(pool.submit(post,i,work[-1] if chains and 1<=i%10<=4 else None))
     results=[f.result() for f in work]
     counts=Counter(row[0] for row in results)
     assert set(counts)<={200,201,429}, counts
@@ -52,7 +56,7 @@ def traffic(client, name, route, hz, seconds, start):
                     enqueue_ms=[percentile([r[2] for r in results if r[0] in (200,201)],p) for p in (.5,.95,.99)])
 
 
-def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,rolling=False,rehearsal=False,bulk_cap=0):
+def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,rolling=False,rehearsal=False,bulk_cap=0,chains=False):
     clients=[tenant(lab,name+str(i),budget) for i,budget in enumerate(budgets)]
     if bulk_cap:
         owner=lab.sql(f"SELECT id FROM applications WHERE name='{name}0'")
@@ -73,7 +77,7 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
     worker_urls=lab.urls(2)[1:]
     start=time.monotonic()+1
     with ThreadPoolExecutor(2) as pool:
-        futures=[pool.submit(traffic,c,name+str(i),routes[i],rates[i],seconds,start) for i,c in enumerate(clients)]
+        futures=[pool.submit(traffic,c,name+str(i),routes[i],rates[i],seconds,start,chains) for i,c in enumerate(clients)]
         restarted=False
         while time.monotonic()<start+seconds:
             if rehearsal and "pause_to_ready_s" not in controls and time.monotonic()>=start+seconds*.75:
@@ -150,7 +154,7 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
                 from jobs where application_id=a.id) j where a.name in ('{name}0','{name}1')))""")))
             with urllib.request.urlopen("http://"+lab.dc("port","api","9091")+"/metrics",timeout=5) as resp:
                 for line in resp.read().decode().splitlines():
-                    if line.startswith(("relay_db_pool_","relay_claim_duration_seconds_sum ","relay_claim_duration_seconds_count ")):
+                    if line.startswith(("relay_db_pool_","relay_submit_begin_seconds_sum ","relay_submit_write_seconds_sum ","relay_submit_policy_seconds_sum ","relay_scheduler_operation_duration_seconds_sum ","relay_claim_duration_seconds_sum ","relay_claim_duration_seconds_count ")):
                         key,value=line.split()
                         samples[-1][key]=float(value)
             active=0
@@ -160,7 +164,7 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
                 samples[-1]["workers"].append(worker)
                 with urllib.request.urlopen(url,timeout=5) as response:
                     for line in response.read().decode().splitlines():
-                        if line.startswith(("relay_db_pool_","relay_claim_duration_seconds_sum ","relay_claim_duration_seconds_count ")):
+                        if line.startswith(("relay_db_pool_","relay_submit_begin_seconds_sum ","relay_submit_write_seconds_sum ","relay_submit_policy_seconds_sum ","relay_scheduler_operation_duration_seconds_sum ","relay_claim_duration_seconds_sum ","relay_claim_duration_seconds_count ")):
                             key,value=line.split()
                             worker[key]=float(value)
                         if line.startswith("relay_active_handlers "):
@@ -184,20 +188,20 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
         lab.wait(lambda: int(lab.sql(f"select count(*) from jobs where {where} and state='succeeded'"))==len(ids))
         assert set(lab.sql(f"select id from jobs where {where}").splitlines())==ids
         row.update(json.loads(lab.sql(f"""select json_build_object(
-            'completion_s',count(*)/extract(epoch from max(completed_at)-min(created_at)),
+            'completion_s',count(*)/extract(epoch from max(j.completed_at)-min(j.created_at)),
             'longest_completion_gap_s',(select max(gap) from (select extract(epoch from completed_at-lag(completed_at) over(order by completed_at,id)) gap from jobs where {where}) gaps),
             'first_attempt_ms',percentile_cont(array[.5,.95,.99]) within group(order by extract(epoch from a.finished_at-a.started_at)*1000),
-            'eligible_wait_ms',percentile_cont(array[.5,.95,.99]) within group(order by greatest(0,extract(epoch from a.started_at-j.created_at)*1000-j.delay_seconds*1000)),
+            'eligible_wait_ms',percentile_cont(array[.5,.95,.99]) within group(order by greatest(0,extract(epoch from a.started_at-greatest(j.created_at+j.delay_seconds*interval '1 second',p.completed_at))*1000)),
             'wait_ms',percentile_cont(array[.5,.95,.99]) within group(order by extract(epoch from a.started_at-j.created_at)*1000),
             'e2e_ms',percentile_cont(array[.5,.95,.99]) within group(order by extract(epoch from j.completed_at-j.created_at)*1000))
-            from jobs j join job_attempts a on a.job_id=j.id and attempt_number=1 where {where}""")))
+            from jobs j join job_attempts a on a.job_id=j.id and attempt_number=1 left join jobs p on j.predecessor_id=p.id where starts_with(j.idempotency_key,'{prefix}')""")))
         if extended:
             row["slowest_claims"]=json.loads(lab.sql(f"""SELECT json_agg(x) FROM (
                 SELECT round(extract(epoch FROM j.created_at-min(j.created_at) over()),3) AS submitted_s,
                        a.worker_id,extract(epoch from a.started_at) as start_epoch,
-                       j.delay_seconds,round(greatest(0,extract(epoch FROM a.started_at-j.created_at)-j.delay_seconds)*1000,2) AS eligible_ms
-                FROM jobs j JOIN job_attempts a ON j.id=a.job_id AND a.attempt_number=1
-                WHERE {where} ORDER BY eligible_ms DESC LIMIT 12) x"""))
+                       j.delay_seconds,round(greatest(0,extract(epoch FROM a.started_at-greatest(j.created_at+j.delay_seconds*interval '1 second',p.completed_at)))*1000,2) AS eligible_ms
+                FROM jobs j JOIN job_attempts a ON j.id=a.job_id AND a.attempt_number=1 LEFT JOIN jobs p ON j.predecessor_id=p.id
+                WHERE starts_with(j.idempotency_key,'{prefix}') ORDER BY eligible_ms DESC LIMIT 12) x"""))
         results.append(row)
     lab.wait(lambda: int(lab.sql(f"select count(distinct schedule_id) from jobs where schedule_id in ('{schedules[0]}','{schedules[1]}') and state='succeeded'"))==2)
     if faults:
@@ -206,6 +210,16 @@ def scenario(lab,name,rates,routes,budgets,seconds,recover=False,faults=False,ro
         assert controls["webhook"]==["failed","succeeded"]
         assert lab.sql(f"select state from jobs where id='{dead}'")=="dead"
         assert lab.sql(f"select count(*) from demo_received_events where event_id='{event}'")=="1"
+    if chains:
+        controls["dependencies"]=json.loads(lab.sql("""SELECT json_build_object(
+            'edges',count(*),'early_or_missing',count(*) FILTER(WHERE p.completed_at IS NULL OR a.started_at IS NULL OR a.started_at<p.completed_at),
+            'chain_ms',percentile_cont(array[.5,.95,.99]) WITHIN GROUP(ORDER BY extract(epoch FROM c.completed_at-root.created_at)*1000)
+              FILTER(WHERE c.dependency_depth=4))
+            FROM jobs c JOIN jobs p ON p.id=c.predecessor_id LEFT JOIN job_attempts a ON a.job_id=c.id AND a.attempt_number=1
+            LEFT JOIN jobs b ON p.predecessor_id=b.id LEFT JOIN jobs d ON b.predecessor_id=d.id
+            LEFT JOIN jobs root ON d.predecessor_id=root.id"""))
+        assert controls["dependencies"]["early_or_missing"]==0
+        assert controls["dependencies"]["edges"]==sum(sum(1<=i%10<=4 for i in range(hz*seconds)) for hz in rates)
     controls["rows"]=json.loads(lab.sql("""select json_build_object(
         'jobs',count(*),'attempts',(select count(*) from job_attempts),
         'scheduled',count(*) filter(where schedule_id is not null),
@@ -224,7 +238,9 @@ if __name__=="__main__":
     p.add_argument("--rolling",action="store_true",help="restart one worker at a time with readiness checks instead of killing both")
     p.add_argument("--rehearsal",action="store_true",help="8+1 jobs/s, crash, disconnect, rolling restart and two-second API pause")
     p.add_argument("--bulk-cap", type=int,default=0)
+    p.add_argument("--chains",action="store_true",help="five linked jobs in every group of ten")
     args=p.parse_args()
+    if args.chains and args.scenario!="asymmetric": p.error("--chains requires --scenario asymmetric")
     if args.rehearsal and (not args.rolling or args.seconds<120):
         p.error("--rehearsal requires --rolling and at least 120 seconds")
     if args.rolling and not args.faults: p.error("--rolling requires --faults")
@@ -245,7 +261,7 @@ if __name__=="__main__":
                          ("routed",[50,5],["fast","slow"],[600,10000],False)]:
             name,rates,routes,budgets,recover=settings
             if args.scenario not in ("all",name): continue
-            report["scenarios"].append(scenario(lab,name,rates,routes,budgets,args.seconds,recover,args.faults,args.rolling,args.rehearsal,args.bulk_cap))
+            report["scenarios"].append(scenario(lab,name,rates,routes,budgets,args.seconds,recover,args.faults,args.rolling,args.rehearsal,args.bulk_cap,args.chains))
             args.output.write_text(json.dumps(report,indent=2)+"\n")
     finally:
         lab.dc("down","--volumes")

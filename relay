@@ -12,7 +12,8 @@
     parseArgs
   } = require("node:util");
   const help = `Relay developer CLI • Node 22+
-  ./relay submit TYPE [--delay SECONDS] [--attempts N] [--key IDEMPOTENCY_KEY]
+  ./relay dependencies ID [--cursor UUID]    Show ancestry and direct children
+  ./relay submit TYPE [--after JOB_UUID] [--delay SECONDS] [--attempts N] [--key IDEMPOTENCY_KEY]
   ./relay get|attempts|cancel|retry ID
   ./relay list [--status STATE] [--type TYPE] [--limit N] [--cursor TOKEN]
   ./relay schedule NAME 'UTC CRON' TYPE
@@ -27,7 +28,7 @@ to submissions, --before N to attempts and --json for scripts. Use RELAY_URL
 (default http://127.0.0.1:8080) and RELAY_API_KEY_FILE or RELAY_API_KEY.
 Cancel, retry, pause and resume require --yes. Retry extends a dead job by one attempt.`;
   try {
-    const strings = Object.fromEntries("delay attempts key payload queue status type limit cursor before action resource_id from to range priority".split(" ").map(k => [k, {
+    const strings = Object.fromEntries("delay attempts key payload queue status type limit cursor before action resource_id from to range priority after".split(" ").map(k => [k, {
       type: "string"
     }]));
     const {
@@ -50,7 +51,7 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
     });
     if (!cmd || v.help || cmd === "help") return console.log(help);
     const counts = {
-      submit: 1,
+      submit: 1, dependencies: 1,
       schedule: 3,
       stats: 0, overview: 0, audit: 0,
       list: 0,
@@ -66,7 +67,7 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
     if (["cancel", "retry", "pause", "resume"].includes(cmd) && !v.yes) throw Error();
     const allowed = {
       overview: ["range"], audit: ["action","resource_id","from","to","before"],
-      submit: ["priority","delay", "attempts", "key", "payload", "queue"],
+      dependencies: ["cursor"], submit: ["after","priority","delay", "attempts", "key", "payload", "queue"],
       schedule: ["payload", "queue"],
       list: ["limit", "cursor", "type", "status"],
       schedules: ["cursor", "limit"],
@@ -87,6 +88,7 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
     switch (cmd) {
       case "submit":
         data = await client.submit({
+          predecessor_id: v.after,
           type: id,
           payload,
           queue: v.queue,
@@ -109,6 +111,9 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
       case "resume":
         data = await client.schedule(id, cmd);
         break;
+      case "dependencies":
+        data = await client.dependencies(id,v.cursor);
+        break;
       case "attempts":
         data = await client.attempts(id, v.before);
         break;
@@ -127,7 +132,7 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
         data = await client[cmd](id);
     }
     if (v.json) return console.log(JSON.stringify(data));
-    const rows = cmd === "overview" ? [data] : data.events || data.jobs || data.schedules || data.attempts || [data.counts || data];
+    const rows = cmd === "dependencies" ? [...data.lineage,...data.children] : cmd === "overview" ? [data] : data.events || data.jobs || data.schedules || data.attempts || [data.counts || data];
     console.table(rows.map(({
       payload,
       last_error,

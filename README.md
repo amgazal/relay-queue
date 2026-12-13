@@ -151,3 +151,16 @@ Resolve is the first application integration. Its ticket-creation transaction re
 The private [server-side TypeScript SDK](packages/relay-sdk/README.md) implements the versioned job API. Resolve consumes its local tarball. [Phase 11 operations and evidence](docs/PHASE11.md) covers restricted database roles, retention, monitoring and measured behavior under sustained shared load.
 
 See [Phase 12 deployment and recovery](docs/PHASE12.md) for production settings, separate runtime grants, local TLS verification, fault measurements and the restore drill.
+
+## Chain jobs locally
+
+Run `make studio reports`. Open [Ledger](http://127.0.0.1:4181) to start a five-stage reporting workflow. In the [dashboard](http://127.0.0.1:4180), use the reports application credential for Ledger or sandbox for this separate CLI example.
+
+```sh
+export RELAY_URL=http://127.0.0.1:8180 RELAY_API_KEY_FILE="$PWD/.local/sandbox"
+parent=$(./relay submit demo.noop --delay 10 --json | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).id')
+./relay submit demo.noop --after "$parent"
+./relay dependencies "$parent"
+```
+
+One existing job in the same application may be the immutable predecessor. A child waits for committed success and its own due time. Dead and cancelled parents require intervention. See [the lifecycle and local measurements](docs/PHASE16.md), [API](docs/API.md#job-dependencies-migration-009), [SDK](packages/relay-sdk/README.md) and [Ledger recovery examples](examples/reports/README.md).

@@ -77,6 +77,10 @@ def check(lab, directory, release):
     job = lab.api("demo.noop", "one")
     lab.wait(lambda: lab.history(job) == ["succeeded"], seconds=15)
     assert request(lab, "jobs/"+job)[0] == 200
+    code,child=request(lab,"jobs",dict(type="demo.noop",payload={},predecessor_id=job))
+    assert code==201
+    lab.wait(lambda: lab.history(child["id"])==["succeeded"],15)
+    assert request(lab,"jobs/"+job+"/dependencies")[1]["children"][0]["id"]==child["id"]
     code, schedule = request(lab, "schedules", dict(name="runtime",cron="0 0 * * *",type="demo.noop",payload={}))
     assert code == 201
     lab.sql("update schedules set next_run=now()")
@@ -165,7 +169,13 @@ def release_check(lab, directory, services, cert):
     lab.dc("stop","api","worker")
     try:
         dc("up","-d","--wait","--wait-timeout","60")
-        base="http://"+dc("port","api","8080")
+        # Compose can stringify a transiently absent binding as "invalid IP".
+        # Use the engine's actual mapping and verify loopback before sending a bearer.
+        ports=json.loads(command(["docker","inspect","--format","{{json .NetworkSettings.Ports}}",dc("ps","-q","api")]))
+        binding,=ports["8080/tcp"]
+        if binding["HostIp"]!="127.0.0.1":
+            raise RuntimeError("Expected a loopback-only API")
+        base="http://127.0.0.1:"+str(int(binding["HostPort"]))
         with urllib.request.urlopen(base+"/readyz",timeout=3) as res:
             assert res.status==200
         lab.base = base

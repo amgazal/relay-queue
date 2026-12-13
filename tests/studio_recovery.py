@@ -71,7 +71,10 @@ try:
     env=dict(os.environ,RELAY_API_KEY_FILE=".local/sandbox",RELAY_URL="http://127.0.0.1:8180")
     env.pop("RELAY_API_KEY",None)
     job=json.loads(subprocess.check_output(["./relay","submit","demo.sleep","--json"],env=env))
+    for _ in range(4):
+        job=json.loads(subprocess.check_output(["./relay","submit","demo.sleep","--after",job["id"],"--json"],env=env))
     ready(lambda:get(8180,"v1/jobs/"+job["id"],"sandbox")["status"]=="succeeded")
+    assert len(get(8180,"v1/jobs/"+job["id"]+"/dependencies","sandbox")["lineage"])==5
 finally:
     docker("start","console")
 ready(lambda:get(4180,"v1/jobs/"+job["id"],"sandbox")["status"]=="succeeded")

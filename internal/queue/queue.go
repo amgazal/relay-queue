@@ -46,6 +46,7 @@ func WithMetrics(pool *pgxpool.Pool, m *metrics.Metrics) *Queue {
 }
 
 type Submission struct {
+	Predecessor            *string
 	RetryInitial, RetryMax int32
 	Queue                  string
 	Kind                   string
@@ -88,16 +89,27 @@ var ErrPolicy = errors.New("application execution policy denied")
 func (q *Queue) Submit(ctx context.Context, s Submission, delay int32, limit int) (Job, bool, error) {
 	var j Job
 	var created bool
+	began := time.Now()
 	err := pgx.BeginTxFunc(ctx, q.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q.Metrics.BeginTime.Observe(time.Since(began).Seconds())
+		if s.Predecessor != nil {
+			if err := application.BindActor(ctx, tx); err != nil {
+				return err
+			}
+		}
 		var err error
+		wrote := time.Now()
 		j, created, err = SubmitTx(ctx, tx, s, delay, limit)
+		q.Metrics.InsertTime.Observe(time.Since(wrote).Seconds())
 		if err != nil || !created {
 			return err
 		}
 		// Serialize the admission decision across replicas. Replays have no cost.
 		var budget int
 		var permitted bool
+		locking := time.Now()
 		err = tx.QueryRow(ctx, "SELECT submissions_per_minute, $2<=max_priority AND (cardinality(allowed_queues)=0 OR $3=ANY(allowed_queues)) FROM applications WHERE id=$1 FOR NO KEY UPDATE", application.ID(ctx), j.Priority, j.Queue).Scan(&budget, &permitted)
+		q.Metrics.PolicyTime.Observe(time.Since(locking).Seconds())
 		if err == nil && !permitted {
 			return ErrPolicy
 		}
@@ -157,9 +169,9 @@ func SubmitTx(ctx context.Context, tx pgx.Tx, s Submission, delay int32, limit i
 	if s.Queue == "" {
 		s.Queue = "default"
 	}
-	args := []any{s.Kind, s.Payload, s.Priority, s.ScheduledAt, s.MaxAttempts, s.IdempotencyKey, delay, application.ID(ctx), s.Queue, s.RetryInitial, s.RetryMax}
-	err := tx.QueryRow(ctx, `INSERT INTO jobs AS j(kind,payload,priority,requested_at,available_at,max_attempts,idempotency_key,delay_seconds,application_id,queue_name,retry_initial_seconds,retry_max_seconds)
- VALUES($1,$2,$3,$4,coalesce($4,now()+$7::integer * interval '1 second'),$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(application_id,idempotency_key) DO NOTHING RETURNING `+fields, args...).Scan(j.columns()...)
+	args := []any{s.Kind, s.Payload, s.Priority, s.ScheduledAt, s.MaxAttempts, s.IdempotencyKey, delay, application.ID(ctx), s.Queue, s.RetryInitial, s.RetryMax, s.Predecessor}
+	err := tx.QueryRow(ctx, `INSERT INTO jobs AS j(kind,payload,priority,requested_at,available_at,max_attempts,idempotency_key,delay_seconds,application_id,queue_name,retry_initial_seconds,retry_max_seconds,predecessor_id)
+ VALUES($1,$2,$3,$4,coalesce($4,now()+$7::integer * interval '1 second'),$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(application_id,idempotency_key) DO NOTHING RETURNING `+fields, args...).Scan(j.columns()...)
 	if err == nil {
 		return j, true, checkCapacity(ctx, tx, limit)
 	}
@@ -168,7 +180,7 @@ func SubmitTx(ctx context.Context, tx pgx.Tx, s Submission, delay int32, limit i
 	}
 	// A fresh READ COMMITTED snapshot sees the winning insert after a concurrent conflict.
 	var same bool
-	err = tx.QueryRow(ctx, `SELECT `+fields+`,kind=$1 AND payload=$2 AND priority=$3 AND requested_at IS NOT DISTINCT FROM $4 AND coalesce(original_max_attempts,max_attempts)=$5 AND delay_seconds=$7 AND queue_name=$9 AND retry_initial_seconds=$10 AND retry_max_seconds=$11
+	err = tx.QueryRow(ctx, `SELECT `+fields+`,kind=$1 AND payload=$2 AND priority=$3 AND requested_at IS NOT DISTINCT FROM $4 AND coalesce(original_max_attempts,max_attempts)=$5 AND delay_seconds=$7 AND queue_name=$9 AND retry_initial_seconds=$10 AND retry_max_seconds=$11 AND predecessor_id IS NOT DISTINCT FROM $12::uuid
  FROM jobs j WHERE idempotency_key=$6 AND application_id=$8`, args...).Scan(append(j.columns(), &same)...)
 	if err == nil && !same {
 		return Job{}, false, ErrConflict
@@ -198,6 +210,8 @@ func (q *Queue) Claim(ctx context.Context, worker string, limit int, lease time.
  WHERE j.priority<=a.max_priority AND (cardinality(a.allowed_queues)=0 OR j.queue_name=ANY(a.allowed_queues))
  AND j.application_id NOT IN (SELECT r.application_id FROM jobs r JOIN applications p ON p.id=r.application_id
  WHERE r.state='running' AND p.max_concurrent>0 GROUP BY r.application_id,p.max_concurrent HAVING count(*)>=p.max_concurrent)
+ AND (j.predecessor_id IS NULL OR (SELECT parent.state='succeeded' FROM jobs parent
+       WHERE parent.id=j.predecessor_id AND parent.application_id=j.application_id))
  AND `+routeFilter+` AND state='queued' AND available_at<=statement_timestamp() AND attempt_count<max_attempts
  ORDER BY priority DESC,available_at,j.id LIMIT $1 FOR UPDATE OF j SKIP LOCKED
  ), claimed AS (

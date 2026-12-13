@@ -558,3 +558,39 @@ func TestAuditRollbackAndPages(t *testing.T) {
 	}
 	f.call("DELETE", "/v1/audit", "", 404)
 }
+
+func TestDependencyContract(t *testing.T) {
+	f := setup(t, 0)
+	jobs := "/v1/jobs"
+	parent := f.call("POST", jobs, `{"type":"demo.sleep","payload":{},"delay_seconds":60}`, 201)["id"].(string)
+	body := fmt.Sprintf(`{"type":"demo.sleep","payload":{},"idempotency_key":"child","predecessor_id":"%s"}`, parent)
+	child := f.call("POST", jobs, body, 201)["id"].(string)
+	if f.call("POST", jobs, body, 200)["id"] != child {
+		t.Fatal("replay")
+	}
+	f.call("POST", jobs, strings.Replace(body, parent, child, 1), 409)
+	f.call("POST", jobs, strings.Replace(body, parent, "bad", 1), 400)
+	var foreign string
+	if err := f.p.QueryRow(t.Context(), `WITH a AS (INSERT INTO applications(name) VALUES('elsewhere') RETURNING id)
+ INSERT INTO jobs(application_id,kind,payload) SELECT id,'x','{}' FROM a RETURNING id`).Scan(&foreign); err != nil {
+		t.Fatal(err)
+	}
+	f.call("POST", jobs, strings.Replace(body, parent, foreign, 1), 404)
+	f.call("GET", jobs+"/"+foreign+"/dependencies", "", 404)
+	f.call("POST", jobs+"/"+parent+"/cancel", "", 200)
+	path := f.call("GET", jobs+"/"+child+"/dependencies", "", 200)["lineage"].([]any)
+	if len(path) != 2 || path[0].(map[string]any)["status"] != "cancelled" || path[1].(map[string]any)["eligibility"] != "dependency" {
+		t.Fatal(path)
+	}
+	if len(f.call("GET", "/v1/audit?action=job.link", "", 200)["events"].([]any)) != 1 {
+		t.Fatal("audit")
+	}
+	for i := 0; i < 26; i++ {
+		f.call("POST", jobs, strings.Replace(body, "child", fmt.Sprint(i), 1), 201)
+	}
+	url := jobs + "/" + parent + "/dependencies"
+	page := f.call("GET", url, "", 200)
+	if len(page["children"].([]any)) != 25 || len(f.call("GET", url+"?after="+page["next_cursor"].(string), "", 200)["children"].([]any)) != 2 {
+		t.Fatal("pagination")
+	}
+}

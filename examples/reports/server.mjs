@@ -1,4 +1,5 @@
 // A separate application. Only its publisher has a Relay bearer. SQLite is private to uid 1000.
+import { workflows } from "./workflow.mjs";
 import http from "node:http";
 import https from "node:https";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
@@ -35,6 +36,7 @@ async function read(req) {
   }
   return Buffer.concat(parts);
 }
+const flow=workflows(db,relay);
 https.createServer({
   key: readFileSync("/private/key.pem"),
   cert: readFileSync("/trust/reports.pem")
@@ -48,6 +50,7 @@ https.createServer({
     const digest = createHmac("sha256", secret).update(stamp + "." + id + ".").update(raw).digest();
     if (!/^\d+$/.test(stamp) || Math.abs(Date.now() / 1000 - Number(stamp)) > 300 || !/^sha256=[a-f0-9]{64}$/.test(sig) || !timingSafeEqual(digest, Buffer.from(sig.slice(7), "hex"))) return send(res, 401);
     const event = JSON.parse(raw);
+    if (event.event_id === id && event.event_type === "sales.stage") return send(res,flow.receive(event));
     if (event.event_id !== id || event.event_type !== "sales.requested") return send(res, 400);
     const request = db.prepare("SELECT * FROM requests WHERE id=?").get(event.data.request);
     if (!request || request.mode !== "recurring" && request.id !== id) return send(res, 422);
@@ -98,6 +101,7 @@ http.createServer(async (req, res) => {
         r.attempts = j.attempt_count;
       }));
       return send(res, 200, {
+        flows:await flow.list(),
         requests,
         reports: all("SELECT reports.*,n FROM reports JOIN deliveries USING(id) ORDER BY reports.rowid DESC LIMIT 12")
       });
@@ -107,6 +111,7 @@ http.createServer(async (req, res) => {
       mode,
       id
     } = JSON.parse(await read(req));
+    if (req.url === "/workflow") return send(res,200,await flow.change(mode,id));
     if (req.url === "/pause" && db.prepare("SELECT 1 FROM requests WHERE relay_id=? AND mode='recurring'").get(id)) {
       await relay("schedules/" + id, "DELETE");
       return send(res, 200, {});

@@ -16,6 +16,12 @@ await p.getByLabel('Access key').fill(fs.readFileSync('../.local/sandbox','utf8'
 await p.getByRole('button',{name:'Connect'}).click()
 await p.locator('tbody tr').first().waitFor()
 await check('Overview')
+await p.locator('tbody button').first().click()
+await p.getByRole('region',{name:'Job connections'}).waitFor()
+await p.setViewportSize({width:390,height:844})
+await check('Dependency path')
+if (await p.evaluate(()=>document.documentElement.scrollWidth>390)) throw Error('Horizontal overflow')
+await p.setViewportSize({width:1280,height:920})
 for(const v of ['Jobs','Schedules','Queues','Audit','API reference']){
  await p.getByRole('button',{name:v,exact:true}).click()
  await p.waitForTimeout(350)
@@ -33,4 +39,7 @@ for (const v of ['Applications','Workers','Audit']){
 await p.goto('http://127.0.0.1:4181')
 await p.locator('article').first().waitFor()
 await check('Reports')
+await p.setViewportSize({width:390,height:844})
+await check('Mobile reports')
+if (await p.evaluate(()=>document.documentElement.scrollWidth>390)) throw Error('Horizontal overflow')
 }finally{await browser.close()}

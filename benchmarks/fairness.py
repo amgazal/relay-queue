@@ -27,6 +27,8 @@ def sample(lab, urls):
 def trial(lab, clients, mode, repeat, controls):
     prefix = f"{mode}-{repeat}-"
     cap = 3 if controls and mode not in ("single", "alone", "change") else 0
+    if mode=="equalcap":
+        cap=2
     if controls:
         lab.sql(f"UPDATE applications SET max_concurrent={cap} WHERE name='bulk'")
     large, small = (0 if mode == "alone" else 40 if mode in ("equal", "long", "crash") else 120,
@@ -38,7 +40,7 @@ def trial(lab, clients, mode, repeat, controls):
         status, data = request(clients[int(short)], "jobs", {
             "type": "demo.wait", "delay_seconds": 180,
             "payload": {"duration": "350ms" if not short and mode in ("long", "crash") else "60ms"},
-            "idempotency_key": prefix+str(i), "priority": int(mode == "priority" and not short)})
+            "idempotency_key": prefix+str(i), "priority": int((mode == "priority" and not short) or (mode == "favor" and short))})
         assert status == 201, status
         return data["id"], start, (time.time()-start)*1000
 
@@ -100,7 +102,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--controls", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--candidates",action="store_true",help="Compare priority for small jobs and a two-slot bulk cap")
     args = parser.parse_args()
+    if args.candidates and not args.controls:
+        parser.error("--candidates requires --controls")
     lab = Lab()
     lab.env.update(RELAY_CONCURRENCY="2")
     try:
@@ -110,7 +115,8 @@ if __name__ == "__main__":
         evidence = {"images": command(["docker","inspect","--format","{{.Name}} {{.Image}}",
                                         *lab.dc("ps","-q").splitlines()]).splitlines(), "runs":[]}
         for repeat in range(2):
-            for mode in ("alone","shared","equal","long","priority","single","change","crash"):
+            modes=("alone","shared","equal","long","priority","single","change","crash")
+            for mode in modes+(("favor","equalcap") if args.candidates else ()) :
                 row = trial(lab, clients, mode, repeat, args.controls)
                 evidence["runs"].append(row)
                 print(mode, row["seconds"], flush=True)

@@ -71,17 +71,22 @@ def run(lab):
     query = query.replace("$1",f"'{owner}'::uuid").replace("$2","60")
     claim = Path("internal/queue/queue.go").read_text().split("WITH candidates AS (")[1].split(" ), claimed")[0]
     claim = claim.replace("`+routeFilter+`","queue_name='default'").replace("$1","1")
+    code,parent=request(clients[0],"jobs",dict(type="demo.noop",payload={},delay_seconds=86400,queue="fixture"))
+    assert code==201
+    for _ in range(32):
+        assert request(clients[0],"jobs",dict(type="demo.noop",payload={},queue="fixture",predecessor_id=parent["id"]))[0]==201
     rows = []
     start = 0
     for end in [10000,100000,1000000]:
         seed(lab,start,end)
         start=end
         job=lab.sql(f"SELECT id FROM jobs WHERE application_id='{owner}' AND attempt_count=2 LIMIT 1")
-        paths=["overview","overview?range=7d","stats","jobs?limit=10","jobs/"+job+"/attempts","audit"]
+        paths=["overview","overview?range=7d","stats","jobs?limit=10","jobs/"+job+"/attempts","audit","jobs/"+parent["id"]+"/dependencies"]
         data=dict(target=end, storage=json.loads(lab.sql("""SELECT json_build_object('database',pg_database_size(current_database()),
          'indexes',sum(pg_indexes_size(relid)),'audit',(SELECT count(*) FROM management_events),
          'attempts',(SELECT count(*) FROM job_attempts)) FROM pg_stat_user_tables""")))
-        data["ms"]={path.replace(job,"id"):[measure(clients[0],path) for _ in range(5)] for path in paths}
+        data["ms"]={path.replace(job,"id").replace(parent["id"],"id"):[measure(clients[0],path) for _ in range(5)] for path in paths}
+        data["children_index_bytes"]=int(lab.sql("SELECT pg_relation_size('jobs_children')"))
         data["plans"]={}
         for name,sql in dict(overview=query, claim=claim, listing=f"SELECT * FROM jobs WHERE application_id='{owner}' ORDER BY created_at DESC,id DESC LIMIT 10",
              history=f"SELECT * FROM job_attempts WHERE job_id='{job}' ORDER BY attempt_number DESC LIMIT 50",
@@ -97,7 +102,7 @@ def run(lab):
             data["db_sample"]=stats.result()
         rows.append(data)
         print(end,data["ms"],data["loaded"],flush=True)
-        Path("benchmarks/phase15-dashboard.json").write_text(json.dumps(rows,indent=2)+"\n")
+        Path("benchmarks/phase16-dashboard.json").write_text(json.dumps(rows,indent=2)+"\n")
 
 
 if __name__=="__main__":

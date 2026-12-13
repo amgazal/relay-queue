@@ -40,6 +40,12 @@ def drill(src, dst):
     assert code == 201
     code, schedule = request(client, "schedules", dict(name="restore", cron="0 0 * * *", type="demo.noop", payload={}))
     assert code == 201
+    chain=[active]
+    for i in range(4):
+        code,step=request(client,"jobs",dict(pending,idempotency_key=f"child-{i}",predecessor_id=chain[-1]))
+        assert code==201
+        chain.append(step["id"])
+    assert request(client,"jobs/"+chain[-1]+"/dependencies")[1]["lineage"][-1]["eligibility"]=="dependency"
     src.dc("stop", "api")
     src.sql(f"""update jobs set lease_expires_at=now() where id='{expired}';
         update schedules set next_run=now()-interval '2 hours';""")
@@ -67,6 +73,10 @@ def drill(src, dst):
     client.env["RELAY_API_KEY"] = old
     assert request(client, "jobs")[0] == 401
     dst.wait(lambda: dst.history(active) == ["expired", "succeeded"], seconds=90)
+    dst.wait(lambda: dst.history(chain[-1])==["succeeded"],seconds=15)
+    assert all(dst.history(step)==["succeeded"] for step in chain[1:])
+    assert dst.sql("""SELECT count(*) FROM jobs c JOIN jobs p ON c.predecessor_id=p.id
+        JOIN job_attempts a ON a.job_id=c.id WHERE a.started_at>=p.completed_at""")=="4"
     assert dst.history(expired) == ["expired", "succeeded"]
     assert dst.history(job["id"]) == ["succeeded"]
     assert dst.history(delayed["id"]) == ["succeeded"]

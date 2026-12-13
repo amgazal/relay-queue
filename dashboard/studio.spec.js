@@ -25,8 +25,8 @@ async function login(page, observer = false) {
   })).toBeVisible();
 }
 async function shot(page, name) {
-  if (process.env.CAPTURE) await page.screenshot({
-    path: '../docs/screenshots/phase15-' + name + '.png',
+  if (process.env.CAPTURE && name.startsWith('workflow')) await page.screenshot({
+    path: '../docs/screenshots/phase16-' + name + '.png',
     fullPage: name !== 'reports'
   });
 }
@@ -145,7 +145,7 @@ test('observer access and cross-tenant restrictions', async ({
     ...headers,
     Authorization: 'Bearer ' + key('reports')
   };
-  for (const suffix of ['', '/attempts']) expect((await request.get(base + '/v1/jobs/' + job.id + suffix, {
+  for (const suffix of ['', '/attempts','/dependencies']) expect((await request.get(base + '/v1/jobs/' + job.id + suffix, {
     headers: foreign
   })).status()).toBe(404);
   expect(cli('list', '--limit', '1').jobs.length).toBe(1);
@@ -225,5 +225,64 @@ test('Ledger immediate, delayed and recurring CSVs use independent receipts', as
     await expect.poll(()=>delivered(schedule),{timeout:76000,intervals:[2000]}).toBe(true);
   } finally {
     expect((await request.post(app+'/pause',{headers,data:{id:schedule}})).ok()).toBe(true);
+  }
+});
+
+test('workflow links, branch navigation and CLI dependency replay', async ({page})=>{
+  const root=cli('submit','demo.noop','--delay','300');
+  const child=cli('submit','demo.noop','--after',root.id);
+  const leaf=cli('submit','demo.sleep','--after',child.id);
+  const sibling=cli('submit','demo.wait','--after',child.id);
+  try {
+    const graph=cli('dependencies',child.id);
+    expect(graph.children).toHaveLength(2);
+    expect(graph.lineage[1].eligibility).toBe('dependency');
+    await login(page);
+    await button(page,'Jobs').click();
+    await page.getByLabel('Job ID',{exact:true}).fill(child.id);
+    await button(page,'Apply filters').click();
+    await page.locator('tbody button').first().click();
+    const panel=page.getByRole('region',{name:'Job connections'});
+    await expect(panel.locator('ul li')).toHaveCount(2);
+    await shot(page,'workflow-branches');
+    await panel.getByTitle(leaf.id).click();
+    await expect(panel.locator('ol li')).toHaveCount(3);
+    await panel.getByTitle(root.id).click();
+    await expect(panel.locator('ol li')).toHaveCount(1);
+  } finally {
+    for (const job of [leaf,sibling,child,root]) cli('cancel',job.id,'--yes');
+  }
+});
+
+test('workflow receipts, retries, manual repair and CSV', async ({page,request})=>{
+  test.setTimeout(90000);
+  await page.goto(app);
+  for(const mode of ['normal','retry','repair','lost']) {
+    await page.getByLabel('Run scenario').selectOption(mode);
+    await button(page,'Start workflow').click();
+    const card=page.locator('#flows article').first();
+    const latest=async()=> (await (await request.get(app+'/state')).json()).flows[0];
+    await expect.poll(async()=> (await latest())?.scenario).toBe(mode);
+    const id=(await latest()).id;
+    await expect(card).toContainText(id);
+    if(mode==='repair'){
+      await expect(button(card,'Repair and retry report')).toBeVisible();
+      const failed=await latest();
+      expect(failed.steps.map(s=>s.node.eligibility)).toEqual(['succeeded','succeeded','dead','dependency','dependency']);
+      expect(failed.steps[3].deliveries).toBe(0);
+      await shot(page,'workflow-held');
+      await button(card,'Repair and retry report').click();
+    }
+    await expect.poll(async()=> (await latest()).steps.map(s=>s.node?.status),{timeout:16000}).toEqual(Array(5).fill('succeeded'));
+    const flow=await latest();
+    expect(new Set(flow.steps.map(s=>s.event)).size).toBe(5);
+    expect(flow.steps.every(s=>s.receipt)).toBe(true);
+    for(let i=1;i<5;i++) expect(flow.steps[i].node.predecessor_id).toBe(flow.steps[i-1].job);
+    if(mode!=='normal')expect(flow.steps[{retry:1,repair:2,lost:3}[mode]].deliveries).toBe(2);
+    await expect(card).toContainText('Regional sales export ready');
+    const download=page.waitForEvent('download');
+    await card.getByText('Download workflow CSV').click();
+    expect(readFileSync(await (await download).path(),'utf8')).toContain('East,470.00');
+    if(mode==='lost')await shot(page,'workflow-ledger');
   }
 });

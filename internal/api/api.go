@@ -57,6 +57,10 @@ func bad(w http.ResponseWriter, msg string) { problem(w, 400, "INVALID_REQUEST",
 func dbError(w http.ResponseWriter, err error) {
 	var pg *pgconn.PgError
 	switch {
+	case errors.As(err, &pg) && pg.Code == "RL404":
+		problem(w, 404, "NOT_FOUND", "Predecessor unavailable to this application.")
+	case errors.As(err, &pg) && pg.Code == "RL064":
+		bad(w, "A dependency path may contain at most 64 links.")
 	case errors.Is(err, scheduler.ErrMissing):
 		problem(w, 404, "NOT_FOUND", "Schedule does not exist.")
 	case errors.Is(err, scheduler.ErrInvalid):
@@ -101,6 +105,7 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 	mux := http.NewServeMux()
 	routes := make(map[string]bool)
 	handle := func(pattern string, h http.HandlerFunc) { routes[pattern] = true; mux.HandleFunc(pattern, h) }
+	handle("GET /v1/jobs/{id}/dependencies", s.dependencies)
 	handle("GET /v1/audit", s.audit)
 	handle("GET /v1/overview", s.overview)
 	handle("GET /v1/jobs/{id}/attempts", s.attempts)
@@ -206,6 +211,7 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 const bodyLimit = 1 << 20
 
 type submission struct {
+	Predecessor      *string
 	Initial, Ceiling int32
 	Queue            string
 	Type             string
@@ -234,7 +240,7 @@ func decode(data []byte) (submission, bool) {
 	s.Initial, s.Ceiling = 1, 300
 	s.Max = 5
 	s.Queue = "default"
-	fields := map[string]any{"queue": &s.Queue, "type": &s.Type, "payload": &s.Payload, "priority": &s.Priority, "retry_initial_seconds": &s.Initial, "retry_max_seconds": &s.Ceiling, "max_attempts": &s.Max, "delay_seconds": &s.Delay, "idempotency_key": &s.Key}
+	fields := map[string]any{"predecessor_id": &s.Predecessor, "queue": &s.Queue, "type": &s.Type, "payload": &s.Payload, "priority": &s.Priority, "retry_initial_seconds": &s.Initial, "retry_max_seconds": &s.Ceiling, "max_attempts": &s.Max, "delay_seconds": &s.Delay, "idempotency_key": &s.Key}
 	if !decodeFields(data, fields) {
 		return s, false
 	}
@@ -279,7 +285,11 @@ func (s server) submit(w http.ResponseWriter, r *http.Request) {
 		bad(w, "Check type, payload, queue and numeric limits. Retry bounds must satisfy 1 ≤ initial ≤ maximum ≤ 3600.")
 		return
 	}
-	j, created, err := s.q.Submit(r.Context(), queue.Submission{RetryInitial: input.Initial, RetryMax: input.Ceiling, Queue: input.Queue, Kind: input.Type, Payload: input.Payload, Priority: input.Priority, MaxAttempts: input.Max, IdempotencyKey: input.Key}, input.Delay, s.limit)
+	if input.Predecessor != nil && !uuid(*input.Predecessor) {
+		bad(w, "Use a predecessor job UUID.")
+		return
+	}
+	j, created, err := s.q.Submit(r.Context(), queue.Submission{Predecessor: input.Predecessor, RetryInitial: input.Initial, RetryMax: input.Ceiling, Queue: input.Queue, Kind: input.Type, Payload: input.Payload, Priority: input.Priority, MaxAttempts: input.Max, IdempotencyKey: input.Key}, input.Delay, s.limit)
 	if err != nil {
 		dbError(w, err)
 		return
@@ -289,7 +299,11 @@ func (s server) submit(w http.ResponseWriter, r *http.Request) {
 		code = 201
 	}
 	w.Header().Set("Location", "/v1/jobs/"+j.ID)
-	write(w, code, map[string]any{"id": j.ID, "queue": j.Queue, "type": j.Kind, "status": j.State, "priority": j.Priority, "attempt_count": j.AttemptCount, "max_attempts": j.MaxAttempts, "scheduled_at": j.AvailableAt})
+	response := map[string]any{"id": j.ID, "queue": j.Queue, "type": j.Kind, "status": j.State, "priority": j.Priority, "attempt_count": j.AttemptCount, "max_attempts": j.MaxAttempts, "scheduled_at": j.AvailableAt}
+	if input.Predecessor != nil {
+		response["predecessor_id"] = strings.ToLower(*input.Predecessor)
+	}
+	write(w, code, response)
 }
 func uuid(s string) bool {
 	var u pgtype.UUID

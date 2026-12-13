@@ -100,13 +100,13 @@ func (s server) overview(w http.ResponseWriter, r *http.Request) {
 	}
 	s.snapshot(w, r, `WITH bounds AS NOT MATERIALIZED (SELECT now()-$2::integer*interval '1 minute' AS since, $2::integer*interval '5 seconds' AS step),
  activity AS (SELECT started_at,finished_at,outcome,attempt_number,
- CASE WHEN attempt_number=1 THEN greatest(0,extract(epoch FROM started_at-coalesce(j.requested_at,j.created_at+j.delay_seconds*interval '1 second')))*1000 END AS wait_ms
+ CASE WHEN attempt_number=1 THEN greatest(0,extract(epoch FROM started_at-greatest(coalesce(j.requested_at,j.created_at+j.delay_seconds*interval '1 second'),CASE WHEN j.predecessor_id IS NOT NULL THEN (SELECT p.completed_at FROM jobs p WHERE p.id=j.predecessor_id AND p.application_id=j.application_id) END)))*1000 END AS wait_ms
  FROM job_attempts a JOIN jobs j ON j.id=a.job_id CROSS JOIN bounds
  WHERE j.application_id=$1 AND a.started_at>=since)
  SELECT jsonb_build_object('application_id',id,'name',name,'limit',submissions_per_minute,
  'max_concurrent',max_concurrent,'max_priority',max_priority,'allowed_queues',allowed_queues,
  'active',(SELECT count(*) FROM jobs WHERE application_id=applications.id AND state='running'),
- 'eligible',(SELECT count(*) FROM jobs WHERE application_id=applications.id AND state='queued' AND available_at<=now() AND priority<=max_priority AND (cardinality(allowed_queues)=0 OR queue_name=ANY(allowed_queues))),'as_of',now(),
+ 'eligible',(SELECT count(*) FROM jobs WHERE application_id=applications.id AND state='queued' AND available_at<=now() AND (predecessor_id IS NULL OR (SELECT p.state='succeeded' FROM jobs p WHERE p.id=jobs.predecessor_id AND p.application_id=jobs.application_id)) AND priority<=max_priority AND (cardinality(allowed_queues)=0 OR queue_name=ANY(allowed_queues))),'as_of',now(),
  'schedules',(SELECT count(*) FROM schedules WHERE enabled AND application_id=$1),
  'queues',(SELECT coalesce(jsonb_agg(q),'[]') FROM (SELECT queue_name AS name,count(*) FILTER(WHERE state='queued') AS pending,count(*) FILTER(WHERE state='running') AS running FROM jobs WHERE application_id=$1 AND state IN ('queued','running') GROUP BY queue_name ORDER BY pending DESC,queue_name LIMIT 50) q),
  'activity',(SELECT jsonb_build_object('attempts',count(*),

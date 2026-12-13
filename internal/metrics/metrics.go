@@ -10,6 +10,7 @@ import (
 )
 
 type Metrics struct {
+	BeginTime, InsertTime, PolicyTime                                                     prometheus.Histogram
 	Ready                                                                                 func(context.Context) bool
 	WebhookResults                                                                        *prometheus.CounterVec
 	WebhookDuration                                                                       prometheus.Histogram
@@ -38,6 +39,9 @@ func New(pool *pgxpool.Pool) *Metrics {
 		return h
 	}
 	m := &Metrics{Registry: r,
+		BeginTime:         histogram("submit_begin_seconds", "Pool acquisition and BEGIN for job submissions."),
+		InsertTime:        histogram("submit_write_seconds", "Submission validation, admission, insertion or replay lookup."),
+		PolicyTime:        histogram("submit_policy_seconds", "Application row lock and policy query."),
 		WebhookResults:    prometheus.NewCounterVec(prometheus.CounterOpts{Name: "relay_webhook_deliveries_total", Help: "Completed handler invocations by delivery result."}, []string{"outcome"}),
 		WebhookDuration:   histogram("webhook_delivery_duration_seconds", "Duration of webhook delivery invocations."),
 		SignatureFailures: counter("webhook_signature_failures_total", "Rejected receiver authentication checks."),
