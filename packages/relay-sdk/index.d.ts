@@ -20,6 +20,8 @@ export class RelayClient {
   get(id:string,signal?:AbortSignal):Promise<Job>;
   cancel(id:string,signal?:AbortSignal):Promise<Job>;
   retry(id:string,signal?:AbortSignal):Promise<Job>;
+  overview(range?:"1h"|"24h"|"7d",signal?:AbortSignal):Promise<Overview>;
+  audit(filters?:{action?:string;resource_id?:string;before?:string;from?:string;to?:string},signal?:AbortSignal):Promise<{events:AuditEvent[];next_cursor:string|null}>;
   stats(signal?:AbortSignal):Promise<{counts:Record<JobStatus,number>;queue_depth:number;completions_last_60s:number}>;
   attempts(id:string,before?:number,signal?:AbortSignal):Promise<{attempts:Attempt[];application_id:string;payload:JSONValue}>;
   createSchedule(input:ScheduleInput,signal?:AbortSignal):Promise<Schedule>;
@@ -31,3 +33,16 @@ export class RelayClient {
 export interface Attempt {number:number;started_at:string;finished_at:string|null;outcome:string;failure:string|null;duration_ms:number|null}
 export interface ScheduleInput {name:string;cron:string;type:string;queue?:string;payload:JSONValue}
 export interface Schedule extends ScheduleInput {id:string;enabled:boolean;next_run:string}
+
+export interface AuditEvent {
+  id:string; occurred_at:string; actor:string; application_id:string; action:string;
+  resource_id:string; previous:JSONValue; resulting:JSONValue; outcome:string;
+}
+export interface Overview {
+  name:string; application_id:string; limit:number; schedules:number; as_of:string;
+  max_concurrent:number; max_priority:number; allowed_queues:string[]; active:number; eligible:number;
+  activity:{attempts:number; failed:number; expired:number; retries:number; queue_ms:number|null;
+    execution_ms:number|null; queue_percentiles:number[]|null; execution_percentiles:number[]|null};
+  queues:{name:string;pending:number;running:number}[];
+  buckets:{start:string;completed:number}[];
+}

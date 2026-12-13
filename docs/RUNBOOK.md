@@ -78,3 +78,18 @@ docker compose exec -T db pg_dump -U relay -d relay -Fc > "$backup" &&
 A readable archive is only the first check. Restore into a fresh database in an isolated environment, with network egress disabled and workers and schedulers stopped. Use pg_restore with --exit-on-error, validate the schema version and row counts, then test a disposable job before a planned cutover. Restore the matching configuration and signing secrets through a separate secure channel. A database snapshot cannot roll back effects committed by an external receiver. Reconcile those effects before resuming delivery.
 
 The local deployment has one database, separately issued application credentials, and operator-managed storage and TLS. It includes neither automated failover nor a tested recovery-time objective. A dashboard could later provide a read-only view of queue depth, eligible age and attempt histories; the current CLI walkthrough and failure evidence already demonstrate the backend behavior.
+
+## Execution policy
+
+Back up and test restoration, drain workers and stop API processes before applying 008. Budget for blocking index builds. Reapply runtime and operator grants, keep the schema trusted and verify migrations 1–8. Start matching binaries and check reporting workers, submitted canaries, attempt history and audit visibility. Rollback requires a coordinated database restore. Keep API and worker logins separate from the migration owner and operator.
+
+With an operator database connection and the administrative binary, patch only the required fields.
+
+```sh
+relay-admin policy "$APP_ID" --concurrency 3 --priority 0 --queues default,reports --budget 600
+relay-admin policy "$APP_ID" --concurrency 0 --priority 1000 --queues '*'
+```
+
+The second command retains the budget. Zero budget removes the per-minute and associated schedule ceilings. Priority ceilings range from 0 to 1000. Supply at most 64 valid routes without spaces. Concurrent changes to separate fields compose. On the same field the last serialized writer wins. Verify using the application overview or observer audit. Reducing capacity drains naturally. To suspend intake use the existing credential controls. Disabling application authentication alone does not cancel durable work.
+
+For a backlog check UTC eligibility, queue/priority permission, running rows versus cap, worker routing, heartbeats and lease expiry in order. A stale worker might still be executing. Never delete a lease based on monitoring. Restore database access and let the reaper fence expired tokens. Before a manual retry, reconcile the receiver's receipt. Check the audit trail for recent policy changes. A previously restricted schedule can dispatch an overdue occurrence when reauthorized. Pause unwanted schedules first.

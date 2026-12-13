@@ -19,10 +19,10 @@ Jobs run **at least once**. Short transactions using `FOR UPDATE SKIP LOCKED` le
 
 Use Relay to run work outside an HTTP request, retry a temporary failure or deliver a signed event without adding a broker. Your application owns its business records. Relay owns scheduling, attempts and recovery. Untrusted clients cannot upload code or select arbitrary webhook URLs.
 
-Install Docker with Compose and a local Unix socket context, Make, Python 3 and Node 22+ with npm. From a checkout containing Phase 14, use the isolated studio stack. No provider account is required.
+Install Docker with Compose and a local Unix socket context, Make, Python 3 and Node 22+ with npm. Use the isolated studio stack. No provider account is required.
 
 ```sh
-make studio            # database, migrations, API, worker and console
+make studio            # database, migrations, API, two workers and console
 make studio-seed       # optional, 28 synthetic sandbox jobs
 make reports           # separate signed HTTPS receiver and example UI
 export RELAY_URL=http://127.0.0.1:8180
@@ -32,9 +32,9 @@ export RELAY_API_KEY_FILE="$PWD/.local/sandbox"
 ./relay stats --json
 ```
 
-Open [Relay Console](http://127.0.0.1:4180) using the contents of `.local/sandbox` under Application. Use `.local/reports` for the example's queue or `.local/observer` under Observer for fleet summaries and worker probes. Copy only the intended key locally, e.g. `pbcopy < .local/sandbox` on macOS. Clear the clipboard after use. The UI retains the key in memory until disconnect or reload. Keep .local private and paired with its Docker volumes.
+Open [Relay Console](http://127.0.0.1:4180) using the contents of `.local/sandbox` under Application. Use `.local/reports` for the example's queue or `.local/observer` under Observer for fleet summaries and worker heartbeats. Copy only the intended key locally, e.g. `pbcopy < .local/sandbox` on macOS. Clear the clipboard after use. The UI retains the key in memory until disconnect or reload. Keep .local private and paired with its Docker volumes.
 
-![Relay console on the local sandbox](docs/screenshots/overview.png)
+![Relay console on the local sandbox](docs/screenshots/phase15-overview.png)
 
 Use Jobs for cursor pages, filtered searches, timelines and confirmed state changes. Retry keeps the original ID and extends a dead job's budget. Submit creates new work unless an identical application key is replayed. Schedules lets you edit UTC cron, pause or resume and follow occurrence jobs. The API reference displays the [OpenAPI contract](docs/openapi.json). [Timeline](docs/screenshots/attempts.png) · [Worker snapshot](docs/screenshots/workers.png) · [Mobile](docs/screenshots/mobile.png).
 
@@ -64,6 +64,12 @@ console.log(await relay.get(job.id));
 ```
 
 For real integrations, commit an outbox event alongside the business change. Submit `webhook.deliver` using the event UUID as an idempotency key and an operator-configured destination. Verify the signature over the original bytes and atomically record the receiver receipt with the effect. [Webhook protocol](docs/WEBHOOKS.md) · [API guide](docs/API.md) · [SDK](packages/relay-sdk/README.md).
+
+## Sharing execution capacity
+
+Operators can set a fleet-wide running-job cap, priority ceiling, queue allowlist and intake budget with [relay-admin](docs/RUNBOOK.md#execution-policy). Applications start with unrestricted execution. A ceiling can protect another tenant during a burst and leave slots idle afterward. There is no guaranteed share or latency bound.
+
+Use `./relay overview --range 1h --json` and `./relay audit --action job.retry --json` with your application credentials. The console shows current capacity, latency percentiles and searchable management history. An independent observer can inspect worker instances and fleet history. See [measured trade-offs and reproduction](docs/PHASE15.md).
 
 ## Quick start without the dashboard
 

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Relay application API",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Bearer scopes ownership. 1 MiB JSON bodies. Admission limits include recent jobs per application, separate enabled and rolling schedule creation ceilings, and a global active limit. Execution is at least once. Deduplicate effects by stable event ID."
   },
   "servers": [
@@ -115,6 +115,16 @@
           },
           "503": {
             "description": "Temporarily unavailable. Reconcile ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Queue or priority exceeds operator policy",
             "content": {
               "application/json": {
                 "schema": {
@@ -798,6 +808,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Queue or priority exceeds operator policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -1037,6 +1057,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Queue or priority exceeds operator policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -1128,6 +1158,16 @@
           },
           "503": {
             "description": "Temporarily unavailable. Reconcile ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Queue or priority exceeds operator policy",
             "content": {
               "application/json": {
                 "schema": {
@@ -1353,6 +1393,299 @@
           }
         },
         "security": []
+      }
+    },
+    "/v1/audit": {
+      "get": {
+        "summary": "Application management events, newest first, 25 per page",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Check field types, dates, UUIDs or pagination.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Supply a valid active application bearer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable to this application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable. Reconcile ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resource_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/observer/audit": {
+      "get": {
+        "summary": "Observer management events, newest first, 25 per page",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Check field types, dates, UUIDs or pagination.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Supply a valid active application bearer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable to this application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable. Reconcile ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resource_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "application_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "observer": []
+          }
+        ]
+      }
+    },
+    "/observer": {
+      "get": {
+        "summary": "Observer applications and worker observations",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fleet"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Check field types, dates, UUIDs or pagination.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Supply a valid active application bearer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable to this application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable. Reconcile ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [],
+        "security": [
+          {
+            "observer": []
+          }
+        ]
       }
     }
   },
@@ -1844,6 +2177,29 @@
                   "number",
                   "null"
                 ]
+              },
+              "attempts": {
+                "type": "integer"
+              },
+              "queue_percentiles": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "number"
+                },
+                "description": "p50, p95 and p99 milliseconds"
+              },
+              "execution_percentiles": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "number"
+                },
+                "description": "p50, p95 and p99 milliseconds"
               }
             }
           },
@@ -1878,6 +2234,26 @@
                 }
               }
             }
+          },
+          "max_concurrent": {
+            "type": "integer",
+            "description": "0 means unlimited"
+          },
+          "max_priority": {
+            "type": "integer"
+          },
+          "allowed_queues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Empty permits all queues"
+          },
+          "active": {
+            "type": "integer"
+          },
+          "eligible": {
+            "type": "integer"
           }
         }
       },
@@ -1922,12 +2298,189 @@
           "event_type",
           "data"
         ]
+      },
+      "AuditPage": {
+        "type": "object",
+        "properties": {
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "occurred_at": {
+                  "type": "string"
+                },
+                "application_id": {
+                  "type": "string"
+                },
+                "actor": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "resource_id": {
+                  "type": "string"
+                },
+                "previous": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "resulting": {
+                  "type": "object"
+                },
+                "outcome": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "occurred_at",
+                "application_id",
+                "actor",
+                "action",
+                "resource_id",
+                "previous",
+                "resulting",
+                "outcome"
+              ]
+            }
+          }
+        },
+        "required": [
+          "next_cursor",
+          "events"
+        ]
+      },
+      "Fleet": {
+        "type": "object",
+        "properties": {
+          "applications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "max_priority": {
+                  "type": "integer"
+                },
+                "max_concurrent": {
+                  "type": "integer"
+                },
+                "allowed_queues": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "submissions_per_minute": {
+                  "type": "integer"
+                },
+                "active_keys": {
+                  "type": "integer"
+                },
+                "schedules": {
+                  "type": "integer"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "queued": {
+                  "type": "integer"
+                },
+                "running": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "status",
+                "max_priority",
+                "max_concurrent",
+                "allowed_queues",
+                "submissions_per_minute",
+                "active_keys",
+                "schedules",
+                "total",
+                "queued",
+                "running"
+              ]
+            }
+          },
+          "workers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "worker": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "concurrency": {
+                  "type": "integer"
+                },
+                "active": {
+                  "type": "integer"
+                },
+                "lastSeen": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "worker",
+                "version",
+                "concurrency",
+                "active",
+                "lastSeen",
+                "state"
+              ]
+            }
+          }
+        },
+        "required": [
+          "applications",
+          "workers"
+        ]
       }
     },
     "securitySchemes": {
       "application": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "observer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Separate read-only observer token"
       }
     }
   },

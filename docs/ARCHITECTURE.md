@@ -96,3 +96,15 @@ The sender resolves an operator-configured destination. The receiver verifies th
 ## Monitoring
 
 The API and each worker own separate Prometheus registries. The API also reads current job counts from PostgreSQL during a scrape. Aggregate process counter rates across instances. Use one database-wide depth measurement per queue. Scraping frequency affects database load. [Metrics and queries](OBSERVABILITY.md)
+
+## Execution policy and ownership
+
+Admission decides whether to store work. The global active depth limit covers queued and running rows. The application budget serializes direct creation decisions against recent jobs and separately bounds schedule creation and enabled schedules. Automatic and manual retries reuse existing identities. Schedule dispatch uses the global depth check and the route rule. A budget is not a per-attempt rate limiter.
+
+Execution is a second decision. Each free worker slot requests one job. The candidate query skips locked rows and excludes saturated applications using a grouped running count. Eligible routes and priorities are checked against application policy. PostgreSQL orders the remaining work by descending priority, eligibility time and UUID. That scan can be stale as soon as another worker commits.
+
+Migration 008 therefore guards the actual queued-to-running transition. A volatile trigger locks the application row in the same transaction as the job update and attempt insert. A separate read under READ COMMITTED counts running rows after lock acquisition. This is also safe within a batch. If the cap or permissions would be violated, PostgreSQL omits that update and its history insert. The caller may receive fewer claims and poll again. An aborted connection releases locks on transaction rollback. An unknown commit must be reconciled from persisted state.
+
+The application lock also orders policy updates against claims. Finish and expiry transitions can only reduce the count. No separate permit counter needs repair. A crashed worker's job consumes capacity until reaped. A cap decrease blocks starts until active falls below the new ceiling. Work already running may finish. Different queues, priorities and retries share one cap per application. Long transactions can delay claims and consume lease time. Batch claimers touching multiple owners may deadlock and must retry aborted transactions. The standard worker claims one row per slot.
+
+This limits database-owned running jobs. A disconnected handler may still be performing an external side effect after losing its lease. Only current tokens may update queue state. Receivers remain responsible for idempotency. Heartbeats never confer ownership. See [policy evidence](PHASE15.md).

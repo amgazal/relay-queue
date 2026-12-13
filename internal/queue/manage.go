@@ -114,6 +114,9 @@ func (q *Queue) Retry(ctx context.Context, id string, limit int) (Detail, error)
 func (q *Queue) transition(ctx context.Context, id string, retry bool, limit int) (Detail, error) {
 	var result Detail
 	err := pgx.BeginTxFunc(ctx, q.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		if err := application.BindActor(ctx, tx); err != nil {
+			return err
+		}
 		if err := admissionLock(ctx, tx, limit); err != nil {
 			return err
 		}
@@ -157,7 +160,9 @@ func (q *Queue) Stats(ctx context.Context) (Stats, error) {
 	var s Stats
 	var succeeded, cancelled int64
 	err := q.pool.QueryRow(ctx, `SELECT count(*) FILTER(WHERE state='queued'),count(*) FILTER(WHERE state='running'),count(*) FILTER(WHERE state='dead'),count(*) FILTER(WHERE state='succeeded'),count(*) FILTER(WHERE state='cancelled'),
- extract(epoch FROM now()-min(created_at) FILTER(WHERE state='queued'))::float8,count(*) FILTER(WHERE completed_at>=now()-interval '60 seconds' AND state='succeeded') FROM jobs WHERE application_id=$1`, application.ID(ctx)).Scan(&s.Queued, &s.Running, &s.Dead, &succeeded, &cancelled, &s.Oldest, &s.Completions)
+ (SELECT extract(epoch FROM now()-min(created_at))::float8 FROM jobs WHERE application_id=$1 AND state='queued'),
+ (SELECT count(*) FROM jobs WHERE application_id=$1 AND completed_at>=now()-interval '60 seconds' AND state='succeeded')
+ FROM jobs WHERE application_id=$1`, application.ID(ctx)).Scan(&s.Queued, &s.Running, &s.Dead, &succeeded, &cancelled, &s.Oldest, &s.Completions)
 	s.Counts = map[string]int64{"queued": s.Queued, "running": s.Running, "dead": s.Dead, "succeeded": succeeded, "cancelled": cancelled}
 	return s, err
 }

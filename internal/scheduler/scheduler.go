@@ -97,6 +97,9 @@ func (s *Scheduler) Create(ctx context.Context, in Input) (Schedule, error) {
 		// Serialize this tenant's schedule decisions. Keep the count in a
 		// separate READ COMMITTED statement so it sees the preceding commit.
 		owner := application.ID(ctx)
+		if err := application.BindActor(ctx, tx); err != nil {
+			return err
+		}
 		var budget int
 		if err := tx.QueryRow(ctx, "SELECT submissions_per_minute FROM applications WHERE id=$1 FOR NO KEY UPDATE", owner).Scan(&budget); err != nil {
 			return err
@@ -112,6 +115,9 @@ func (s *Scheduler) Create(ctx context.Context, in Input) (Schedule, error) {
 				return queue.ErrCapacity
 			}
 		}
+		if err := permitQueue(ctx, tx, in.Queue); err != nil {
+			return err
+		}
 		result, err = scan(tx.QueryRow(ctx, "INSERT INTO schedules(name,cron,kind,payload,next_run,application_id,queue_name) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING "+fields, in.Name, in.Cron, in.Kind, in.Payload, at, application.ID(ctx), in.Queue))
 		return err
 	})
@@ -121,7 +127,26 @@ func (s *Scheduler) Get(ctx context.Context, id string) (Schedule, error) {
 	return scan(s.pool.QueryRow(ctx, "SELECT "+fields+" FROM schedules WHERE id=$1 AND application_id=$2", id, application.ID(ctx)))
 }
 func (s *Scheduler) Disable(ctx context.Context, id string) (Schedule, error) {
-	return scan(s.pool.QueryRow(ctx, "UPDATE schedules SET enabled=false,updated_at=CASE WHEN enabled THEN clock_timestamp() ELSE updated_at END WHERE id=$1 AND application_id=$2 RETURNING "+fields, id, application.ID(ctx)))
+	var result Schedule
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := application.BindActor(ctx, tx); err != nil {
+			return err
+		}
+		var err error
+		result, err = scan(tx.QueryRow(ctx, "UPDATE schedules SET enabled=false,updated_at=CASE WHEN enabled THEN clock_timestamp() ELSE updated_at END WHERE id=$1 AND application_id=$2 RETURNING "+fields, id, application.ID(ctx)))
+		return err
+	})
+	return result, err
+}
+func permitQueue(ctx context.Context, tx pgx.Tx, route string) error {
+	var ok bool
+	if err := tx.QueryRow(ctx, "SELECT cardinality(allowed_queues)=0 OR $2=ANY(allowed_queues) FROM applications WHERE id=$1", application.ID(ctx), route).Scan(&ok); err != nil {
+		return err
+	}
+	if !ok {
+		return queue.ErrPolicy
+	}
+	return nil
 }
 func (s *Scheduler) List(ctx context.Context, c *queue.Cursor, limit int) ([]Schedule, error) {
 	var at *time.Time
@@ -148,7 +173,8 @@ func (s *Scheduler) Dispatch(ctx context.Context) (bool, error) {
 		var payload json.RawMessage
 		var due, now time.Time
 		err := tx.QueryRow(ctx, `SELECT id::text,cron,kind,payload,next_run,statement_timestamp(),application_id::text,queue_name FROM schedules
- WHERE enabled AND next_run<=statement_timestamp() ORDER BY next_run,id LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&id, &expr, &kind, &payload, &due, &now, &owner, &route)
+ WHERE enabled AND next_run<=statement_timestamp()
+ AND EXISTS (SELECT FROM applications a WHERE a.id=schedules.application_id AND (cardinality(a.allowed_queues)=0 OR schedules.queue_name=ANY(a.allowed_queues))) ORDER BY next_run,id LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&id, &expr, &kind, &payload, &due, &now, &owner, &route)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -255,12 +281,18 @@ func (s *Scheduler) Change(ctx context.Context, id, expr string, resume bool) (S
 	owner := application.ID(ctx)
 	var result Schedule
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		if err := application.BindActor(ctx, tx); err != nil {
+			return err
+		}
 		var budget int
 		if err := tx.QueryRow(ctx, "SELECT submissions_per_minute FROM applications WHERE id=$1 FOR NO KEY UPDATE", owner).Scan(&budget); err != nil {
 			return err
 		}
 		current, err := scan(tx.QueryRow(ctx, "SELECT "+fields+" FROM schedules WHERE id=$1 AND application_id=$2 FOR UPDATE", id, owner))
 		if err != nil {
+			return err
+		}
+		if err := permitQueue(ctx, tx, current.Queue); err != nil {
 			return err
 		}
 		if resume {

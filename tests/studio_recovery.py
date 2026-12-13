@@ -43,21 +43,29 @@ def ready(condition):
     raise TimeoutError("Studio did not recover")
 
 
-def worker():
-    return get(4180,"observer","observer")["workers"][0]["state"]
+def workers():
+    return {w["id"]:w["state"] for w in get(4180,"observer","observer")["workers"]}
+
+
+def reporting():
+    return {key for key,value in workers().items() if value=="reporting"}
 
 
 def docker(op,name):
     subprocess.run(["docker",op,"relay-studio-"+name+"-1"],check=True)
 
 
-ready(lambda:worker()=="ready")
-try:
-    docker("stop","worker")
-    assert worker()=="unreachable"
-finally:
-    docker("start","worker")
-ready(lambda:worker()=="ready")
+ready(lambda:len(reporting())==2)
+for operation,state in [("stop","stopped"),("kill","stale")]:
+    prior=reporting()
+    try:
+        docker(operation,"worker")
+        ready(lambda:len(prior & reporting())==1)
+        missing,=prior-reporting()
+        assert workers()[missing]==state
+    finally:
+        docker("start","worker")
+    ready(lambda:len(reporting())==2 and len(reporting()-prior)==1)
 try:
     docker("stop","console")
     env=dict(os.environ,RELAY_API_KEY_FILE=".local/sandbox",RELAY_URL="http://127.0.0.1:8180")

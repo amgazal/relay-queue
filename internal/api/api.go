@@ -69,6 +69,8 @@ func dbError(w http.ResponseWriter, err error) {
 		problem(w, 409, "IDEMPOTENCY_CONFLICT", "Key already identifies a different submission.")
 	case errors.Is(err, queue.ErrTransition):
 		problem(w, 409, "INVALID_TRANSITION", "Refresh the job. Only queued jobs can be cancelled and only dead jobs can be retried.")
+	case errors.Is(err, queue.ErrPolicy):
+		problem(w, 403, "POLICY_DENIED", "Queue or priority exceeds the application policy. Check /v1/overview.")
 	case errors.Is(err, queue.ErrCapacity):
 		problem(w, 429, "QUEUE_FULL", "Admission limit reached. Check active jobs and application budgets before retrying.")
 	default:
@@ -99,9 +101,11 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 	mux := http.NewServeMux()
 	routes := make(map[string]bool)
 	handle := func(pattern string, h http.HandlerFunc) { routes[pattern] = true; mux.HandleFunc(pattern, h) }
+	handle("GET /v1/audit", s.audit)
 	handle("GET /v1/overview", s.overview)
 	handle("GET /v1/jobs/{id}/attempts", s.attempts)
 	if policy.Observer != "" {
+		handle("GET /observer/audit", s.audit)
 		handle("GET /observer", s.observer)
 	}
 	handle("POST /v1/schedules/{id}/resume", s.schedule)
@@ -174,12 +178,13 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 			token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 			got := sha256.Sum256([]byte(token))
 			var owner string
+			actor := "legacy"
 			if ok && token != "" && len(r.Header.Values("Authorization")) == 1 {
 				var err error
 				if key != "" && subtle.ConstantTimeCompare(got[:], digest[:]) == 1 {
 					err = pool.QueryRow(ctx, "SELECT id::text FROM applications WHERE id=$1 AND status='active'", application.Legacy).Scan(&owner)
 				} else {
-					err = pool.QueryRow(ctx, "SELECT a.id::text FROM application_keys k JOIN applications a ON a.id=k.application_id WHERE k.digest=$1 AND k.revoked_at IS NULL AND a.status='active'", got[:]).Scan(&owner)
+					err = pool.QueryRow(ctx, "SELECT a.id::text,k.id::text FROM application_keys k JOIN applications a ON a.id=k.application_id WHERE k.digest=$1 AND k.revoked_at IS NULL AND a.status='active'", got[:]).Scan(&owner, &actor)
 				}
 				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 					dbError(w, err)
@@ -191,7 +196,7 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 				problem(w, 401, "UNAUTHORIZED", "Bearer credential required.")
 				return
 			}
-			ctx = application.WithID(ctx, owner)
+			ctx = application.WithID(application.WithActor(ctx, actor), owner)
 		}
 		r = r.WithContext(ctx)
 		mux.ServeHTTP(w, r)

@@ -35,7 +35,11 @@ test("wire contract, errors, aborts and explicit replays",async()=>{
       ["GET","/v1/jobs/"+id+"/attempts?before=5"],["GET","/v1/stats"],
       ["POST","/v1/schedules"],["GET","/v1/schedules?limit=4"],
       ["DELETE","/v1/schedules/"+id],["POST","/v1/schedules/"+id+"/resume"]]);
-    for(const [s,kind] of [[401,"authentication"],[429,"rate_limit"],[400,"validation"],[503,"api"]]){
+    await client.overview("24h");
+    await client.audit({action:"job.cancel",before:"42"});
+    assert.deepEqual(requests.slice(-2).map(r=>r.slice(0,2)),[
+      ["GET","/v1/overview?range=24h"],["GET","/v1/audit?action=job.cancel&before=42"]]);
+    for(const [s,kind] of [[403,"authorization"],[401,"authentication"],[429,"rate_limit"],[400,"validation"],[503,"api"]]){
       status=s;reply="private-fixture";await assert.rejects(client.get(id),e=>e instanceof RelayError && e.kind===kind && !e.message.includes(reply));
     }
     status=200;

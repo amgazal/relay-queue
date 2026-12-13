@@ -82,6 +82,8 @@ func (q *Queue) Enqueue(ctx context.Context, s Submission) (Job, error) {
 	return j, err
 }
 
+var ErrPolicy = errors.New("application execution policy denied")
+
 // Submit adds relative scheduling and optional active-job admission control.
 func (q *Queue) Submit(ctx context.Context, s Submission, delay int32, limit int) (Job, bool, error) {
 	var j Job
@@ -94,8 +96,12 @@ func (q *Queue) Submit(ctx context.Context, s Submission, delay int32, limit int
 		}
 		// Serialize the admission decision across replicas. Replays have no cost.
 		var budget int
-		err = tx.QueryRow(ctx, "SELECT submissions_per_minute FROM applications WHERE id=$1 AND submissions_per_minute>0 FOR NO KEY UPDATE", application.ID(ctx)).Scan(&budget)
-		if errors.Is(err, pgx.ErrNoRows) {
+		var permitted bool
+		err = tx.QueryRow(ctx, "SELECT submissions_per_minute, $2<=max_priority AND (cardinality(allowed_queues)=0 OR $3=ANY(allowed_queues)) FROM applications WHERE id=$1 FOR NO KEY UPDATE", application.ID(ctx), j.Priority, j.Queue).Scan(&budget, &permitted)
+		if err == nil && !permitted {
+			return ErrPolicy
+		}
+		if err == nil && budget == 0 {
 			return nil
 		}
 		if err != nil {
@@ -181,18 +187,28 @@ func (q *Queue) Claim(ctx context.Context, worker string, limit int, lease time.
 	if routes == nil {
 		routes = []string{"default"}
 	}
+	// Equality allows the queue-leading index to supply the requested order.
+	// Only fixed SQL fragments are interpolated. Bind all route values.
+	routeFilter, routeArg := "queue_name=ANY($4::text[])", any(routes)
+	if len(routes) == 1 {
+		routeFilter, routeArg = "queue_name=$4", routes[0]
+	}
 	rows, err := q.pool.Query(ctx, `WITH candidates AS (
- SELECT id FROM jobs WHERE queue_name=ANY($4::text[]) AND state='queued' AND available_at<=statement_timestamp() AND attempt_count<max_attempts
- ORDER BY priority DESC,available_at,id LIMIT $1 FOR UPDATE SKIP LOCKED
+ SELECT j.id FROM jobs j JOIN applications a ON a.id=j.application_id
+ WHERE j.priority<=a.max_priority AND (cardinality(a.allowed_queues)=0 OR j.queue_name=ANY(a.allowed_queues))
+ AND j.application_id NOT IN (SELECT r.application_id FROM jobs r JOIN applications p ON p.id=r.application_id
+ WHERE r.state='running' AND p.max_concurrent>0 GROUP BY r.application_id,p.max_concurrent HAVING count(*)>=p.max_concurrent)
+ AND `+routeFilter+` AND state='queued' AND available_at<=statement_timestamp() AND attempt_count<max_attempts
+ ORDER BY priority DESC,available_at,j.id LIMIT $1 FOR UPDATE OF j SKIP LOCKED
  ), claimed AS (
  UPDATE jobs j SET state='running',attempt_count=attempt_count+1,lease_owner=$2,lock_token=gen_random_uuid(),
  lease_expires_at=clock_timestamp()+$3::bigint * interval '1 microsecond', updated_at=clock_timestamp()
  FROM candidates c WHERE j.id=c.id RETURNING j.*
  ), history AS (
- INSERT INTO job_attempts(job_id,attempt_number,worker_id,lock_token)
- SELECT id,attempt_count,lease_owner,lock_token FROM claimed RETURNING job_id
+ INSERT INTO job_attempts(job_id,attempt_number,worker_id,lock_token,started_at)
+ SELECT id,attempt_count,lease_owner,lock_token,clock_timestamp() FROM claimed RETURNING job_id
  ) SELECT `+fields+`,j.lock_token::text,j.lease_expires_at FROM claimed j JOIN history h ON h.job_id=j.id
- ORDER BY j.priority DESC,j.available_at,j.id`, limit, worker, lease.Microseconds(), routes)
+ ORDER BY j.priority DESC,j.available_at,j.id`, limit, worker, lease.Microseconds(), routeArg)
 	if err != nil {
 		return nil, err
 	}

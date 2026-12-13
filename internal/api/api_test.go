@@ -350,6 +350,21 @@ func TestApplicationBoundaries(t *testing.T) {
 		t.Fatal(schedules)
 	}
 	call("second", "POST", "/v1/applications", "{}", 404)
+	events := call("first", "GET", "/v1/audit?resource_id="+schedule, "", 200)["events"].([]any)
+	if len(events) != 1 || events[0].(map[string]any)["action"] != "schedule.create" || !uuid(events[0].(map[string]any)["actor"].(string)) {
+		t.Fatal(events)
+	}
+	if len(call("second", "GET", "/v1/audit?resource_id="+schedule, "", 200)["events"].([]any)) != 0 {
+		t.Fatal("foreign history")
+	}
+	call("second", "GET", "/v1/audit?application_id="+a, "", 400)
+	if _, err := f.p.Exec(t.Context(), "UPDATE applications SET allowed_queues='{mail}',max_priority=0 WHERE id=$1", a); err != nil {
+		t.Fatal(err)
+	}
+	call("first", "POST", "/v1/jobs", `{"type":"demo.sleep","payload":{}}`, 403)
+	call("first", "POST", "/v1/jobs", `{"type":"demo.sleep","queue":"mail","priority":1,"payload":{}}`, 403)
+	call("first", "POST", "/v1/schedules", `{"name":"daily","type":"demo.noop","payload":{},"cron":"0 0 * * *"}`, 403)
+	call("first", "PATCH", "/v1/applications/"+a, `{"max_priority":1000}`, 404)
 	digest := sha256.Sum256([]byte("first"))
 	if _, err := f.p.Exec(t.Context(), "UPDATE application_keys SET revoked_at=now() WHERE digest=$1", digest[:]); err != nil {
 		t.Fatal(err)
@@ -495,6 +510,7 @@ func TestManagement(t *testing.T) {
 		method, url, body, key string
 		code                   int
 	}{
+		{"GET", "/observer/audit", "", credential, 401}, {"GET", "/observer/audit", "", token, 200}, {"GET", "/v1/audit", "", token, 401},
 		{"GET", "/observer", "", "", 401}, {"GET", "/observer", "", credential, 401}, {"GET", "/observer", "", token, 200},
 		{"GET", "/v1/overview", "", token, 401}, {"GET", "/v1/overview", "", "", 401},
 		{"GET", path, "", "", 401}, {"GET", path, "", "other", 404},
@@ -507,4 +523,38 @@ func TestManagement(t *testing.T) {
 		}
 	}
 	f.call("POST", schedule+"/resume", "", 200)
+}
+
+func TestAuditRollbackAndPages(t *testing.T) {
+	f := setup(t, 0)
+	ctx := t.Context()
+	id := f.call("POST", "/v1/jobs", `{"type":"demo.sleep","payload":{"private":"redacted-test"}}`, 201)["id"].(string)
+	if _, e := f.p.Exec(ctx, "ALTER TABLE management_events ADD CONSTRAINT fail_test CHECK (action <> 'job.cancel')"); e != nil {
+		t.Fatal(e)
+	}
+	result, _ := f.request("POST", "/v1/jobs/"+id+"/cancel", "", credential)
+	if result.status < 500 || f.call("GET", "/v1/jobs/"+id, "", 200)["status"] != "queued" {
+		t.Fatal("cancel escaped audit failure")
+	}
+	if _, e := f.p.Exec(ctx, "ALTER TABLE management_events DROP CONSTRAINT fail_test"); e != nil {
+		t.Fatal(e)
+	}
+	f.call("POST", "/v1/jobs/"+id+"/cancel", "", 200)
+	if _, e := f.p.Exec(ctx, `INSERT INTO schedules(name,cron,kind,payload,next_run)
+ SELECT 'private','0 0 * * *','demo.noop','{}',now() FROM generate_series(1,26)`); e != nil {
+		t.Fatal(e)
+	}
+	page := f.call("GET", "/v1/audit?action=schedule.create", "", 200)
+	next := f.call("GET", "/v1/audit?action=schedule.create&before="+page["next_cursor"].(string), "", 200)
+	if len(page["events"].([]any)) != 25 || len(next["events"].([]any)) != 1 || next["next_cursor"] != nil {
+		t.Fatal("invalid pagination")
+	}
+	events := f.call("GET", "/v1/audit?resource_id="+id, "", 200)["events"].([]any)
+	if len(events) != 1 || strings.Contains(fmt.Sprint(events), "redacted-test") {
+		t.Fatal("invalid audit projection")
+	}
+	for _, path := range []string{"?before=0", "?resource_id=foo", "?from=invalid", "?from=2030-01-01T00:00:00Z&to=2000-01-01T00:00:00Z"} {
+		f.call("GET", "/v1/audit"+path, "", 400)
+	}
+	f.call("DELETE", "/v1/audit", "", 404)
 }

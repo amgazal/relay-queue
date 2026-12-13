@@ -7,7 +7,7 @@ import urllib.error
 
 spec=json.loads(Path("docs/openapi.json").read_text())
 schemas=spec["components"]["schemas"]
-routes={(p,m.lower()) for m,p in re.findall(r'handle\("([A-Z]+) (/[^{"]*(?:\{id\}[^"]*)?)"',Path("internal/api/api.go").read_text()) if p!="/observer"}
+routes={(p,m.lower()) for m,p in re.findall(r'handle\("([A-Z]+) (/[^{"]*(?:\{id\}[^"]*)?)"',Path("internal/api/api.go").read_text())}
 assert routes=={(path,verb) for path,methods in spec["paths"].items() for verb in methods}, routes
 def validate(value,s):
     if "$ref" in s:
@@ -35,7 +35,7 @@ client=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
 def check(path,method="get",body=None,ident="",code=200):
     req=urllib.request.Request("http://127.0.0.1:8180"+path.replace("{id}",ident),
         method=method.upper(),data=json.dumps(body).encode() if body else None,
-        headers={"Authorization":"Bearer "+Path(".local/sandbox").read_text(),"Content-Type":"application/json"})
+        headers={"Authorization":"Bearer "+Path(".local/observer" if path.startswith("/observer") else ".local/sandbox").read_text(),"Content-Type":"application/json"})
     try:
         response=client.open(req,timeout=6)
     except urllib.error.HTTPError as err:
@@ -61,4 +61,5 @@ check(one,"patch",dict(cron="0 0 1 2 *"),sid)
 check(one,"delete",ident=sid)
 check(one+"/resume","post",ident=sid)
 check(one,"delete",ident=sid)
+for path in ["/v1/audit","/observer","/observer/audit"]:check(path)
 print(len(routes),"public operations matched, studio response shapes passed")

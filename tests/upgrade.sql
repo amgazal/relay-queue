@@ -30,4 +30,10 @@ BEGIN
  IF NOT EXISTS (SELECT FROM jobs WHERE retry_initial_seconds=1 AND retry_max_seconds=300)
  THEN RAISE EXCEPTION 'missing retry defaults'; END IF;
 END $$;
+\ir ../migrations/008_operations.sql
+DO $$
+BEGIN
+ IF EXISTS (SELECT FROM management_events) OR EXISTS (SELECT FROM applications WHERE max_concurrent<>0 OR max_priority<>1000 OR cardinality(allowed_queues)>0)
+ THEN RAISE EXCEPTION 'unexpected policy or retroactive event'; END IF;
+END $$;
 ROLLBACK;

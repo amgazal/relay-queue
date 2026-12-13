@@ -126,6 +126,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 		return err
 	}
 	defer closeMetrics()
+	defer observeWorkers(ctx, pool, cfg, m.Active)()
 	w.Run(ctx)
 	return nil
 }

@@ -1,0 +1,53 @@
+# Overlay only for the isolated Resolve pilot. Root Compose file is Relay's.
+services:
+  worker:
+    networks: [default, pilot, ledger]
+    environment:
+      SSL_CERT_DIR: /trust
+    volumes:
+      - report-trust:/trust:ro
+    depends_on:
+      certificates: {condition: service_completed_successfully}
+  certificates:
+    image: postgres:17
+    volumes: [report-trust:/trust, report-key:/private, reports-db:/data]
+    entrypoint: ["/bin/sh","-ec"]
+    command:
+      - |
+        if ! test -s /private/key.pem || ! openssl x509 -checkend 86400 -noout -in /trust/reports.pem >/dev/null 2>&1; then
+          umask 077
+          openssl req -newkey rsa:2048 -nodes -x509 -days 30 -subj /CN=reports.test -addext subjectAltName=DNS:reports.test -keyout /private/key.pem -out /trust/reports.pem
+        fi
+        chmod 444 /trust/reports.pem
+        chown 1000:1000 /private/key.pem /data
+        chmod 400 /private/key.pem
+        chmod 700 /data
+  reports:
+    image: node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    ports: ["127.0.0.1::4181"]
+    command: ["node","/app/server.mjs"]
+    volumes:
+      - ./examples/reports:/app:ro
+      - reports-db:/data
+      - report-key:/private:ro
+      - report-trust:/trust:ro
+    environment:
+      APP_KEY: ${REPORT_KEY:-}
+      SIGNING_SECRET: ${REPORT_SECRET:-}
+      SIMULATE_REPORT_COST: "1"
+    networks:
+      default: {}
+      ledger:
+        aliases: [reports.test]
+volumes:
+  report-trust:
+  report-key:
+  reports-db:
+networks:
+  ledger:
+    internal: true
+    ipam:
+      config: [{subnet: 11.250.196.0/29}]

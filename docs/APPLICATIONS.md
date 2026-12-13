@@ -66,3 +66,7 @@ Run `make test-schema` for the schema checks and populated upgrade fixture. On a
 If Resolve commits a business change before calling Relay, a crash between the two operations can lose the job. Submitting before commit can process a change that later rolls back. Write an outbox row and the business change in the same Resolve database transaction. A publisher can submit committed rows to Relay with a stable event ID as the application-scoped idempotency key. Keep the original request and retry it unchanged after timeouts. Mark the row published only after a successful response. A crash after Relay accepts the job can replay the submission safely. The consumer still needs idempotent effects because a worker can lose its lease after an external effect succeeds.
 
 Resolve implements this contract in its [Phase 11 integration](PHASE11.md). Repeat the restart, deduplication and load tests for new consumers. The outbox publisher belongs with the application's transaction.
+
+## Execution controls
+
+Ask the operator for the smallest useful queue set and priority ceiling. Check `./relay overview --json` before sending new work. A priority is a position in the eligible ordering and cannot bypass an application cap. Independent worker pools can dedicate physical slots to trusted routes. A cap alone cannot reserve a slot for one named application. See the [operator procedure](RUNBOOK.md#execution-policy) and [audit fields](API.md#execution-and-history).

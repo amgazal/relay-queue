@@ -13,7 +13,7 @@ def fingerprint(lab):
     return {table: lab.sql(f"""select count(*) || ':' ||
         md5(string_agg(to_jsonb(t)::text,'' order by to_jsonb(t)::text))
         from {table} t""") for table in (
-        "applications", "application_keys", "schema_migrations", "schedules", "jobs", "job_attempts")}
+        "applications", "application_keys", "schema_migrations", "schedules", "jobs", "job_attempts", "management_events", "worker_instances")}
 
 
 def drill(src, dst):

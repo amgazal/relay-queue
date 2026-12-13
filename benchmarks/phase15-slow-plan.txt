@@ -1,0 +1,39 @@
+SELECT j.id FROM jobs j JOIN applications a ON a.id=j.application_id
+ WHERE j.priority<=a.max_priority AND (cardinality(a.allowed_queues)=0 OR j.queue_name=ANY(a.allowed_queues))
+ AND j.application_id NOT IN (SELECT p.id FROM applications p WHERE p.max_concurrent>0
+ AND (SELECT count(*) FROM jobs r WHERE r.state='running' AND r.application_id=p.id)>=p.max_concurrent)
+ AND queue_name=ANY(ARRAY['default']::text[]) AND state='queued' AND available_at<=statement_timestamp() AND attempt_count<max_attempts
+ ORDER BY priority DESC,available_at,j.id LIMIT 1 FOR UPDATE OF j SKIP LOCKED
+Limit  (cost=1846834.20..1856462.68 rows=1 width=40) (actual time=364.115..364.116 rows=0 loops=1)
+  Buffers: shared hit=5126
+  ->  LockRows  (cost=1846834.20..1856462.68 rows=1 width=40) (actual time=21.752..21.753 rows=0 loops=1)
+        Buffers: shared hit=5126
+        ->  Nested Loop  (cost=1846834.20..1856462.67 rows=1 width=40) (actual time=21.623..21.633 rows=3 loops=1)
+              Join Filter: ((j.priority <= a.max_priority) AND (a.id = j.application_id) AND ((cardinality(a.allowed_queues) = 0) OR (j.queue_name = ANY (a.allowed_queues))))
+              Rows Removed by Join Filter: 3
+              Buffers: shared hit=5110
+              ->  Index Scan using jobs_priority_idx on jobs j  (cost=1846834.20..1856431.00 rows=1 width=58) (actual time=21.591..21.598 rows=3 loops=1)
+                    Index Cond: (available_at <= statement_timestamp())
+                    Filter: ((queue_name = ANY ('{default}'::text[])) AND (NOT (ANY (application_id = (hashed SubPlan 2).col1))) AND (attempt_count < max_attempts) AND (state = 'queued'::text))
+                    Rows Removed by Filter: 5000
+                    Buffers: shared hit=5107
+                    SubPlan 2
+                      ->  Seq Scan on applications p  (cost=0.00..1846833.78 rows=57 width=16) (actual time=13.812..13.812 rows=0 loops=1)
+                            Filter: ((max_concurrent > 0) AND ((SubPlan 1) >= max_concurrent))
+                            Rows Removed by Filter: 5
+                            Buffers: shared hit=1
+                            SubPlan 1
+                              ->  Aggregate  (cost=3621.20..3621.21 rows=1 width=8) (never executed)
+                                    ->  Index Only Scan using jobs_active_by_app on jobs r  (cost=0.29..3615.49 rows=2284 width=0) (never executed)
+                                          Index Cond: ((application_id = p.id) AND (state = 'running'::text))
+                                          Heap Fetches: 0
+              ->  Seq Scan on applications a  (cost=0.00..15.10 rows=510 width=58) (actual time=0.007..0.007 rows=2 loops=3)
+                    Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=424 read=8
+Planning Time: 3.127 ms
+JIT:
+  Functions: 33
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+  Timing: Generation 3.403 ms (Deform 2.013 ms), Inlining 123.607 ms, Optimization 144.414 ms, Emission 88.134 ms, Total 359.558 ms
+Execution Time: 428.099 ms

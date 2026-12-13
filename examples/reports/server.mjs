@@ -51,6 +51,7 @@ https.createServer({
     if (event.event_id !== id || event.event_type !== "sales.requested") return send(res, 400);
     const request = db.prepare("SELECT * FROM requests WHERE id=?").get(event.data.request);
     if (!request || request.mode !== "recurring" && request.id !== id) return send(res, 422);
+    if (process.env.SIMULATE_REPORT_COST === "1") await new Promise(resolve => setTimeout(resolve, 400));
     const count = db.prepare("INSERT INTO deliveries VALUES(?,1) ON CONFLICT(id) DO UPDATE SET n=n+1 RETURNING n").get(id).n;
     // The report itself is the durable receipt. An ambiguous first response exercises replay after commit.
     const rows = all("SELECT region,sum(cents) AS revenue FROM sales GROUP BY region ORDER BY region");
@@ -132,6 +133,8 @@ http.createServer(async (req, res) => {
       cron: "* * * * *"
     } : {
       ...body,
+      retry_initial_seconds: 1,
+      retry_max_seconds: 3,
       idempotency_key: request,
       delay_seconds: mode === "delayed" ? 5 : 0
     });

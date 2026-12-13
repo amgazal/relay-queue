@@ -13,7 +13,7 @@ BEGIN
   END LOOP;
 END $$;
 GRANT USAGE ON SCHEMA relay_data TO relay_operator;
-GRANT SELECT(id,status), INSERT(name), UPDATE(status) ON relay_data.applications TO relay_operator;
+GRANT SELECT(id,status,max_priority,max_concurrent,allowed_queues,submissions_per_minute), INSERT(name), UPDATE(status,max_priority,max_concurrent,allowed_queues,submissions_per_minute) ON relay_data.applications TO relay_operator;
 GRANT SELECT(id,revoked_at), INSERT(application_id,digest), UPDATE(revoked_at)
   ON relay_data.application_keys TO relay_operator;
 COMMIT;

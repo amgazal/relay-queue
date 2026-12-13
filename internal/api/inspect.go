@@ -98,14 +98,21 @@ func (s server) overview(w http.ResponseWriter, r *http.Request) {
 		bad(w, "Choose 1h, 24h or 7d.")
 		return
 	}
-	s.snapshot(w, r, `WITH bounds AS (SELECT now()-$2::integer*interval '1 minute' AS since, $2::integer*interval '5 seconds' AS step),
+	s.snapshot(w, r, `WITH bounds AS NOT MATERIALIZED (SELECT now()-$2::integer*interval '1 minute' AS since, $2::integer*interval '5 seconds' AS step),
  activity AS (SELECT started_at,finished_at,outcome,attempt_number,
- CASE WHEN attempt_number=1 THEN greatest(0,extract(epoch FROM started_at-j.created_at)-j.delay_seconds)*1000 END AS wait_ms
- FROM jobs j JOIN job_attempts a ON a.job_id=j.id CROSS JOIN bounds WHERE j.application_id=$1 AND a.started_at>=since)
- SELECT jsonb_build_object('application_id',id,'name',name,'limit',submissions_per_minute,'as_of',now(),
+ CASE WHEN attempt_number=1 THEN greatest(0,extract(epoch FROM started_at-coalesce(j.requested_at,j.created_at+j.delay_seconds*interval '1 second')))*1000 END AS wait_ms
+ FROM job_attempts a JOIN jobs j ON j.id=a.job_id CROSS JOIN bounds
+ WHERE j.application_id=$1 AND a.started_at>=since)
+ SELECT jsonb_build_object('application_id',id,'name',name,'limit',submissions_per_minute,
+ 'max_concurrent',max_concurrent,'max_priority',max_priority,'allowed_queues',allowed_queues,
+ 'active',(SELECT count(*) FROM jobs WHERE application_id=applications.id AND state='running'),
+ 'eligible',(SELECT count(*) FROM jobs WHERE application_id=applications.id AND state='queued' AND available_at<=now() AND priority<=max_priority AND (cardinality(allowed_queues)=0 OR queue_name=ANY(allowed_queues))),'as_of',now(),
  'schedules',(SELECT count(*) FROM schedules WHERE enabled AND application_id=$1),
- 'queues',(SELECT coalesce(jsonb_agg(q),'[]') FROM (SELECT queue_name AS name,count(*) FILTER(WHERE state='queued') AS pending,count(*) FILTER(WHERE state='running') AS running FROM jobs WHERE application_id=$1 GROUP BY queue_name ORDER BY pending DESC,queue_name LIMIT 50) q),
- 'activity',(SELECT jsonb_build_object('failed',count(*) FILTER(WHERE outcome='failed'),'expired',count(*) FILTER(WHERE outcome='expired'),
+ 'queues',(SELECT coalesce(jsonb_agg(q),'[]') FROM (SELECT queue_name AS name,count(*) FILTER(WHERE state='queued') AS pending,count(*) FILTER(WHERE state='running') AS running FROM jobs WHERE application_id=$1 AND state IN ('queued','running') GROUP BY queue_name ORDER BY pending DESC,queue_name LIMIT 50) q),
+ 'activity',(SELECT jsonb_build_object('attempts',count(*),
+ 'queue_percentiles',percentile_cont(array[.5,.95,.99]) WITHIN GROUP(ORDER BY wait_ms),
+ 'execution_percentiles',percentile_cont(array[.5,.95,.99]) WITHIN GROUP(ORDER BY extract(epoch FROM finished_at-started_at)*1000),
+ 'failed',count(*) FILTER(WHERE outcome='failed'),'expired',count(*) FILTER(WHERE outcome='expired'),
  'retries',count(*) FILTER(WHERE attempt_number>1),'queue_ms',avg(wait_ms),'execution_ms',avg(extract(epoch FROM finished_at-started_at)*1000)) FROM activity),
  'buckets',(SELECT jsonb_agg(jsonb_build_object('start',since+i*step,'completed',coalesce(n,0)) ORDER BY i)
  FROM bounds CROSS JOIN generate_series(0,11) i LEFT JOIN
@@ -115,15 +122,24 @@ func (s server) overview(w http.ResponseWriter, r *http.Request) {
 }
 
 // Read-only fleet aggregates. The observer credential cannot impersonate an application.
-func (s server) observer(w http.ResponseWriter, r *http.Request) {
+func (s server) authorizeObserver(w http.ResponseWriter, r *http.Request) bool {
 	got := sha256.Sum256([]byte(r.Header.Get("Authorization")))
 	want := sha256.Sum256([]byte("Bearer " + s.policy.Observer))
 	if len(r.Header.Values("Authorization")) != 1 || subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
 		problem(w, 401, "UNAUTHORIZED", "Observer credential required.")
+		return false
+	}
+	return true
+}
+func (s server) observer(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizeObserver(w, r) {
 		return
 	}
-	s.snapshot(w, r, `SELECT jsonb_build_object('applications',coalesce(jsonb_agg(x),'[]')) FROM (
- SELECT id,name,status,submissions_per_minute,
+	s.snapshot(w, r, `SELECT jsonb_build_object('workers',coalesce((SELECT jsonb_agg(w ORDER BY w."lastSeen" DESC) FROM (
+ SELECT instance AS id,worker,version,capacity AS concurrency,active,last_seen AS "lastSeen",
+ CASE WHEN status='stopped' THEN status WHEN last_seen<now()-interval '6 seconds' THEN 'stale' ELSE status END AS state
+ FROM worker_instances WHERE last_seen>now()-interval '24 hours') w),'[]'),'applications',coalesce(jsonb_agg(x),'[]')) FROM (
+ SELECT id,name,status,submissions_per_minute,max_concurrent,max_priority,allowed_queues,
  (SELECT count(*) FROM application_keys WHERE application_id=a.id AND revoked_at IS NULL) AS active_keys,
  (SELECT count(*) FROM schedules WHERE application_id=a.id AND enabled) AS schedules,
  (SELECT count(*) FROM jobs WHERE application_id=a.id) AS total,

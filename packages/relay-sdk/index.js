@@ -82,6 +82,12 @@ export class RelayClient {
         !(page.next_cursor === null || typeof page.next_cursor === "string")) throw new RelayError("protocol");
     return {jobs:page.jobs.map(job),next_cursor:page.next_cursor};
   }
+  overview(range="1h", signal) {
+    return this.#request("GET","/v1/overview?range="+encodeURIComponent(range),undefined,signal);
+  }
+  audit(filters={}, signal) {
+    return this.#request("GET","/v1/audit?"+new URLSearchParams(filters),undefined,signal);
+  }
   stats(signal) { return this.#request("GET","/v1/stats",undefined,signal); }
   attempts(id, before, signal) {
     const q = before === undefined ? "" : "?before="+encodeURIComponent(before);

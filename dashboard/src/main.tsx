@@ -1,7 +1,7 @@
 import React, { useEffect, useState, FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
-import type { Job, Attempt, Schedule, JobStatus } from '../../packages/relay-sdk/index';
+import type { AuditEvent, Overview, Job, Attempt, Schedule, JobStatus } from '../../packages/relay-sdk/index';
 type Detail = Job & {
   schedule_id?: string;
   occurrence_at?: string;
@@ -16,32 +16,10 @@ type History = {
   cancelled_at: string | null;
 };
 type Page = {
+  events?: AuditEvent[];
   jobs?: Detail[];
   schedules?: Schedule[];
   next_cursor: string | null;
-};
-type Overview = {
-  name: string;
-  application_id: string;
-  limit: number;
-  schedules: number;
-  as_of: string;
-  activity: {
-    failed: number;
-    expired: number;
-    retries: number;
-    queue_ms: number | null;
-    execution_ms: number | null;
-  };
-  queues: {
-    name: string;
-    pending: number;
-    running: number;
-  }[];
-  buckets: {
-    start: string;
-    completed: number;
-  }[];
 };
 type Stats = {
   counts: Record<JobStatus, number>;
@@ -51,6 +29,8 @@ type Fleet = {
   applications: {
     id: string;
     name: string;
+    max_concurrent: number;
+    max_priority: number;
     active_keys: number;
     status: string;
     total: number;
@@ -60,15 +40,22 @@ type Fleet = {
     running: number;
   }[];
   workers: {
-    id?: string;
+    id: string;
+    worker: string;
+    version: string;
     lastSeen?: string;
     state: string;
     active: number;
     concurrency: number;
-    expired: number;
+
   }[];
 };
 type Request = <T>(path: string, method?: string, data?: unknown) => Promise<T>;
+const actions:Record<string,string> = {
+  'job.retry':'Job retried','job.cancel':'Job cancelled','schedule.create':'Schedule created',
+  'schedule.edit':'Schedule changed','schedule.pause':'Schedule paused','schedule.resume':'Schedule resumed',
+  'credential.issue':'Credential issued','credential.revoke':'Credential revoked','application.policy':'Application policy changed'
+};
 const states = ['queued', 'running', 'succeeded', 'dead', 'cancelled'];
 const stamp = (t?: string | null) => t ? new Date(t).toLocaleString('en-GB', {
   timeZone: 'UTC',
@@ -77,6 +64,13 @@ const stamp = (t?: string | null) => t ? new Date(t).toLocaleString('en-GB', {
 }) : '—';
 const clock = (t: string) => new Date(t).toISOString().slice(11, 16);
 const ms = (n: number | null) => n == null ? '—' : n.toFixed(1) + ' ms';
+const rate = (n:number,total:number) => total ? (100*n/total).toFixed(1)+'%' : '—';
+function waitReason(j:Detail, info:Overview) {
+  if (Date.parse(j.scheduled_at)>Date.parse(info.as_of)) return 'Scheduled for a future time or retry.';
+  if (j.priority>info.max_priority || info.allowed_queues.length && !info.allowed_queues.includes(j.queue)) return 'Queue or priority restricted by current policy.';
+  if (info.max_concurrent && info.active>=info.max_concurrent) return 'Application at its execution limit at last observation.';
+  return 'Eligible at last observation. Worker availability and claim order are unknown.';
+}
 const fields = (e: FormEvent<HTMLFormElement>) => Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
 const logo = <div className="logo">
     <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
@@ -128,7 +122,7 @@ function Console({
   operator: boolean;
   exit: () => void;
 }) {
-  const views = operator ? ['Applications', 'Workers'] : ['Overview', 'Jobs', 'Schedules', 'Queues', 'API reference'];
+  const views = operator ? ['Applications', 'Workers', 'Audit'] : ['Overview', 'Jobs', 'Schedules', 'Queues', 'Audit', 'API reference'];
   const [search, find] = useState('');
   const [view, go] = useState(views[0]),
     [range, setRange] = useState('1h'),
@@ -194,7 +188,12 @@ function Console({
     async function refresh() {
       working(true);
       try {
-        if (operator) {
+        if (view === 'Audit') {
+          const params = new URLSearchParams(filters);
+          if (cursor) params.set('before',cursor);
+          const data = await api<Page>((operator ? '/observer/' : base) + 'audit?' + params);
+          if (live) show(data);
+        } else if (operator) {
           const data = await api<Fleet>('/observer');
           if (live) observe(data);
         } else {
@@ -206,11 +205,15 @@ function Console({
             const schema = await (await fetch('/openapi.json')).json();
             if (live) spec(schema.paths);
           } else if (job) {
-            const [j, h] = await Promise.all([api<Detail>(base + 'jobs/' + job.id), api<History>(base + 'jobs/' + job.id + '/attempts')]);
+            const [audit, j, h] = await Promise.all([api<Page>(base + "audit?resource_id=" + job.id),api<Detail>(base + 'jobs/' + job.id), api<History>(base + 'jobs/' + job.id + '/attempts')]);
             if (live) {
               inspect(j);
               record(h);
+              show(audit);
             }
+          } else if (schedules && filters.startsWith('id=')) {
+            const schedule = await api<Schedule>(base+'schedules/'+filters.slice(3));
+            if (live) show({schedules:[schedule],next_cursor:null});
           } else if (view !== 'Queues') {
             const params = new URLSearchParams(filters);
             params.set('limit', view === 'Overview' ? '5' : '10');
@@ -327,7 +330,7 @@ function Console({
       {logo}
       <small>{operator ? 'Operations' : 'Workspace'}</small>
       <nav>{views.map((v, i) => <button key={v} aria-current={v === view ? 'page' : undefined} onClick={() => navigate(v)}>
-          <span aria-hidden>{(operator ? ['▥', '◉'] : ['⊞', '☷', '◷', '≋', '⌘'])[i]}</span>
+          <span aria-hidden>{(operator ? ['▥', '◉', '≡'] : ['⊞', '☷', '◷', '≋', '≡', '⌘'])[i]}</span>
           {v}
         </button>)}</nav>
       <footer>
@@ -355,7 +358,7 @@ function Console({
             <h1>{job ? 'Job details' : view}</h1>
             <p>{operator ? 'Read-only fleet snapshot' : info ? 'Updated ' + stamp(info.as_of) + ' UTC · ' + (info.limit || 'Unlimited') + ' submissions/min' : 'Application access'}</p>
           </div>
-          {connected && !operator && !job && view !== 'API reference' && <button className="primary" onClick={() => open(schedules ? 'schedule' : 'job')}>＋ {schedules ? 'New schedule' : 'Submit job'}</button>}
+          {connected && !operator && !job && view !== 'Audit' && view !== 'API reference' && <button className="primary" onClick={() => open(schedules ? 'schedule' : 'job')}>＋ {schedules ? 'New schedule' : 'Submit job'}</button>}
         </div>
         {error && <div role="alert">{error} {info || fleet ? 'Displayed data may be stale.' : ''}</div>}
         {notice && <p role="status">{notice}</p>}
@@ -407,9 +410,22 @@ function Console({
                 </React.Fragment>)}</dl>
             </section>
           </div>
+          <section>
+            <div className="row"><h2>Execution capacity</h2><Badge value={info.max_concurrent && info.active >= info.max_concurrent ? 'At limit' : 'Within policy'} /></div>
+            <p>{info.active} running · {info.max_concurrent ? info.max_concurrent+' allowed · '+Math.max(0,info.max_concurrent-info.active)+' available under policy · '+Math.round(100*info.active/info.max_concurrent)+'% used' : 'No application cap'} · {info.eligible} eligible queued</p>
+            <p>Priority ceiling {info.max_priority} · Routes {info.allowed_queues.join(', ') || 'All'}</p>
+            <small>Physical worker availability is separate. Running includes leases awaiting recovery.</small>
+          </section>
+          <section>
+            <h2>Attempt latency · {range}</h2>
+            <div className="scroll"><table><thead><tr><th>Duration</th><th>p50</th><th>p95</th><th>p99</th></tr></thead>
+            <tbody className="percentiles">{[info.activity.queue_percentiles,info.activity.execution_percentiles].map((series,i)=>
+              <tr key={i}><th>{i ? 'Execution' : 'Eligible wait'}</th>{[0,1,2].map(n=><td key={n}>{ms(series?.[n] ?? null)}</td>)}</tr>)}</tbody></table></div>
+            <p>{info.activity.attempts} starts · {rate(info.activity.retries,info.activity.attempts)} retries · {rate(info.activity.failed,info.activity.attempts)} failed</p>
+          </section>
           <details>
             <summary>How metrics are counted</summary>
-            <p>Cards count retained jobs now. Queue depth includes delayed work. Execution uses attempts started in the selected window. Retries count starts after the first. Mean execution covers finished attempts. Queue wait measures creation to first start minus requested delay. A dash means no samples.</p>
+            <p>Cards count retained jobs now. Queue depth includes delayed work. Execution uses attempts started in the selected window. Retries count starts after the first. Mean execution covers finished attempts. Shares use all starts in the window. Queue wait measures first eligibility to first start, including overdue occurrences. Execution includes finished attempts through recorded closure, including expiry. A dash means no samples.</p>
           </details>
           <section>
             <div className="row">
@@ -485,16 +501,18 @@ function Console({
                   }
                 }}>Earlier attempts</button>
               </li>}
-              {history?.attempts.slice().reverse().map(a => <li key={a.number}>
+              {[...(history?.attempts || []).map(a => ({at:a.started_at,node:<li key={a.number}>
                 <strong>Attempt {a.number} · {a.outcome}</strong>　
                 {ms(a.duration_ms)}
                 <p>{stamp(a.started_at)} → {stamp(a.finished_at)}</p>
                 {a.failure && <strong>{a.failure}</strong>}
-              </li>)}
-              {history?.cancelled_at && <li>{stamp(history.cancelled_at)} · Cancelled</li>}
+              </li>})), ...(page?.events || []).map(e=>({at:e.occurred_at,node:<li key={'event'+e.id}>{stamp(e.occurred_at)} · {e.action} · {e.actor}</li>}))]
+                .sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)).map(item=>item.node)}
+              {history?.cancelled_at && !page?.events?.some(e=>e.action==='job.cancel') && <li>{stamp(history.cancelled_at)} · Cancelled</li>}
               {job.completed_at && <li>{stamp(job.completed_at)} · Completed</li>}
             </ol>
-            {job.status === 'queued' && <p>{job.attempt_count ? 'Waiting for another attempt' : 'Waiting for the first claim'}. Check eligibility and worker routes.</p>}
+            {page?.next_cursor && <button onClick={()=>navigate('Audit','resource_id='+job.id)}>All management events</button>}
+            {job.status === 'queued' && info && <p>{waitReason(job,info)}</p>}
             {job.status === 'dead' && <p>Automatic execution stopped. Check the receiver’s receipt before retrying.</p>}
           </section>
         </>}
@@ -515,7 +533,36 @@ function Console({
               <button disabled={pending} onClick={() => mutate('schedules/' + s.id + (s.enabled ? '' : '/resume'), s.enabled ? 'DELETE' : 'POST', undefined, s.enabled ? 'Pause future runs?' : 'Resume from the next UTC match?')}>{s.enabled ? 'Pause' : 'Resume'}</button>
             </div>
           </section>)}{page?.schedules && !page.schedules.length && <p>No schedules yet.</p>}</>}
-        {(schedules || view === 'Jobs' && !job) && <div className="actions">
+        {view === 'Audit' && <>
+          <form className="filters" key={filters} onSubmit={e=>{
+            e.preventDefault();
+            const params=new URLSearchParams();
+            for (const [k,v] of Object.entries(fields(e))) if(v) params.set(k,['from','to'].includes(k)?v+':00Z':v);
+            navigate('Audit',params.toString());
+          }}>
+            <label>Action<select name="action" defaultValue={new URLSearchParams(filters).get('action')||''}>
+              <option value="">All actions</option>
+              {Object.keys(actions).map(k=><option key={k} value={k}>{actions[k]}</option>)}
+            </select></label>
+            {['resource_id',...(operator ? ['application_id'] : []),'from','to'].map(k=><label key={k}>
+              {({resource_id:'Resource UUID',application_id:'Application UUID',from:'From UTC',to:'Before UTC'} as Record<string,string>)[k]}
+              <input name={k} type={k.endsWith('_id')?'text':'datetime-local'} defaultValue={(new URLSearchParams(filters).get(k)||'').replace(/:00Z$/,'')}/>
+            </label>)}
+            <button>Filter events</button><button type="button" onClick={()=>navigate('Audit')}>Reset</button>
+          </form>
+          <section><h2>Management history · UTC</h2>
+            {page?.events?.map(e=><article key={e.id}>
+              <div className="row"><strong>{actions[e.action] || e.action}</strong><small>{stamp(e.occurred_at)}</small></div>
+              <p>{operator && 'Application '+e.application_id+' · '}Actor {e.actor}</p>
+              {!operator && /^(job|schedule)\./.test(e.action)
+                ? <button className="link mono" onClick={()=>navigate(e.action.startsWith('job.')?'Jobs':'Schedules','id='+e.resource_id)}>{e.resource_id}</button>
+                : <code>{e.resource_id}</code>}
+              <details><summary>Event {e.id} · {e.outcome}</summary><pre>{JSON.stringify({before:e.previous,after:e.resulting},null,2)}</pre></details>
+            </article>)}
+            {page?.events?.length===0 && <p>No matching management events.</p>}
+          </section>
+        </>}
+        {(view === 'Audit' || schedules || view === 'Jobs' && !job) && <div className="actions">
           <button disabled={busy || stack.length === 1} onClick={() => paginate(stack.slice(0, -1))}>Previous</button>
           <span>Page {stack.length}</span>
           <button disabled={busy || !page?.next_cursor} onClick={() => paginate([...stack, page!.next_cursor!])}>Next</button>
@@ -529,19 +576,21 @@ function Console({
             <strong>{a.name}</strong>　
             <Badge value={a.status} />
             <p>{a.id}</p>
-            <p>{a.total} jobs · {a.queued} queued · {a.running} running · {a.schedules} active schedules</p>
+            <p>{a.total} jobs · {a.queued} queued · {a.running} running · cap {a.max_concurrent || 'unlimited'} · priority ≤ {a.max_priority} · {a.schedules} active schedules</p>
             <small>{a.active_keys} unrevoked keys · {a.submissions_per_minute || 'Unlimited'} submissions/min</small>
           </article>)}
         </section>}
-        {view === 'Workers' && connected && fleet?.workers.map((w, i) => <section key={i}>
-          <h2>Studio worker　
-            <Badge value={w.state} />
-          </h2>
-          <p>{w.id}</p>
-          {w.id && <p>{w.active} / {w.concurrency} active handlers　·　{w.expired} expired attempts recovered since start</p>}
-          <p>Last successful scrape · {stamp(w.lastSeen)} UTC</p>
-          <small>Readiness and metrics sampled every five seconds. Process availability can change after sampling.</small>
-        </section>)}
+        {view === 'Workers' && connected && fleet && <>
+          <section>
+            <h2>{fleet.workers.filter(w=>w.state==='reporting').reduce((n,w)=>n+w.concurrency,0)} configured slots on reporting workers</h2>
+            <small>Heartbeat every 2 seconds · stale after 6 seconds · last 24 hours shown. Reporting confirms contact only. Counts are last observed.</small>
+          </section>
+          {fleet.workers.map(w => <section key={w.id}>
+            <div className="row"><h2>{w.worker}</h2><Badge value={w.state} /></div>
+            <p>{w.active} / {w.concurrency} active handlers · {stamp(w.lastSeen)} UTC</p>
+            <small>Instance {w.id} · {w.version}</small>
+          </section>)}
+        </>}
         {view === 'API reference' && <section>
           <h2>Application API</h2>
           <p>Expand a method for its contract.

@@ -69,6 +69,11 @@ def check(lab, directory, release):
     owner = admin("create", "runtime")
     ident, key = admin("issue", owner).split()
     lab.env["RELAY_API_KEY"] = key
+    admin("policy",owner,"--concurrency","2","--priority","100","--queues","default,canary")
+    assert request(lab,"overview")[1]["max_concurrent"]==2
+    assert request(lab,"audit?action=application.policy")[1]["events"][0]["resulting"]["priority"]==100
+    assert request(lab,"jobs",dict(type="demo.noop",priority=101,payload={}))[0]==403
+    lab.wait(lambda: lab.sql("SELECT count(*) FROM worker_instances WHERE status='reporting'")=="1",15)
     job = lab.api("demo.noop", "one")
     lab.wait(lambda: lab.history(job) == ["succeeded"], seconds=15)
     assert request(lab, "jobs/"+job)[0] == 200
@@ -84,6 +89,10 @@ def check(lab, directory, release):
         where usename in ('{api_user}','{worker_user}') and ssl""")=="2"
     assert lab.sql(f"""select has_table_privilege('{worker_user}','application_keys','SELECT')
         or has_table_privilege('{api_user}','application_keys','INSERT')
+        or has_table_privilege('{api_user}','management_events','INSERT,UPDATE,DELETE')
+        or has_table_privilege('{worker_user}','management_events','INSERT,UPDATE,DELETE')
+        or has_column_privilege('{api_user}','applications','max_concurrent','UPDATE')
+        or has_column_privilege('{worker_user}','applications','max_concurrent','UPDATE')
         or has_table_privilege('{api_user}','jobs','DELETE')""")=="f"
     if release:
         # Same network and login as the successful create, with broken trust or hostname.

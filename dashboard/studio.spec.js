@@ -26,7 +26,7 @@ async function login(page, observer = false) {
 }
 async function shot(page, name) {
   if (process.env.CAPTURE) await page.screenshot({
-    path: '../docs/screenshots/' + name + '.png',
+    path: '../docs/screenshots/phase15-' + name + '.png',
     fullPage: name !== 'reports'
   });
 }
@@ -41,7 +41,7 @@ test('job controls, navigation, retry history and schedules', async ({
 }) => {
   page.on('dialog', d => d.accept());
   await login(page);
-  await expect(page.locator('tbody tr')).toHaveCount(5);
+  await expect(page.locator('tbody:not(.percentiles) tr')).toHaveCount(5);
   await shot(page, 'overview');
   await button(page, 'Jobs').click();
   await button(page, 'Next').click();
@@ -51,7 +51,7 @@ test('job controls, navigation, retry history and schedules', async ({
   await button(page, 'Previous').click();
   await page.getByLabel('Status').selectOption('dead');
   await button(page, 'Apply filters').click();
-  await expect(page.locator('tbody tr').first()).toContainText('dead');
+  await expect(page.locator('tbody:not(.percentiles) tr').first()).toContainText('dead');
   await page.locator('tbody button').first().click();
   await expect(page.getByText('intentional demonstration failure').first()).toBeVisible();
   await shot(page, 'attempts');
@@ -68,7 +68,7 @@ test('job controls, navigation, retry history and schedules', async ({
     exact: true
   }).fill(id);
   await button(page, 'Apply filters').click();
-  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('tbody:not(.percentiles) tr')).toHaveCount(1);
   await page.locator('tbody button').click();
   await button(page, 'Cancel job').click();
   await expect(page.getByText('cancelled', {
@@ -100,9 +100,18 @@ test('job controls, navigation, retry history and schedules', async ({
     height: 844
   });
   await button(page, 'Overview').click();
-  await expect(page.locator('tbody tr')).toHaveCount(5);
+  await expect(page.locator('tbody:not(.percentiles) tr')).toHaveCount(5);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await shot(page, 'mobile');
+  await button(page,'Audit').click();
+  await page.getByRole('combobox',{name:'Action'}).selectOption('schedule.pause');
+  await button(page,'Filter events').click();
+  await expect(page.locator('article').getByText('Schedule paused',{exact:true}).first()).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+  await page.setViewportSize({width:1360,height:920});
+  await shot(page,'audit');
+  expect(cli('audit','--action','schedule.pause').events[0].action).toBe('schedule.pause');
+  expect(cli('overview').max_priority).toBe(1000);
   await button(page, 'Disconnect').click();
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
 });
@@ -115,9 +124,7 @@ test('observer access and cross-tenant restrictions', async ({
     exact: true
   })).toBeVisible();
   await button(page, 'Workers').click();
-  await expect(page.getByText('ready', {
-    exact: true
-  })).toBeVisible();
+  await expect(page.getByText('reporting', {exact:true})).toHaveCount(2);
   await shot(page, 'workers');
   const headers = {
     'X-Relay-UI': '1',
@@ -191,4 +198,32 @@ test('developer commands and API reference', async ({
     hasText: 'GET /v1/overview'
   }).click();
   await expect(page.getByText(/twelve completion buckets/).last()).toBeVisible();
+});
+
+test('Ledger immediate, delayed and recurring CSVs use independent receipts', async ({request})=>{
+  test.setTimeout(105000);
+  const headers={Origin:app,'X-Reports':'1'};
+  const create=async mode=>{
+    const response=await request.post(app+'/request',{headers,data:{mode}});
+    expect(response.status()).toBe(201);
+    return (await response.json()).id;
+  };
+  const immediate=await create('immediate');
+  const start=Date.now();
+  const delayed=await create('delayed');
+  const schedule=await create('recurring');
+  const delivered=async id=>{
+    const state=await (await request.get(app+'/state')).json();
+    const row=state.requests.find(r=>r.relay_id===id);
+    return state.reports.some(r=>r.request_id===row.id && r.csv.includes('East,470.00'));
+  };
+  try {
+    expect(await delivered(delayed)).toBe(false);
+    await expect.poll(()=>delivered(immediate),{timeout:12000}).toBe(true);
+    await expect.poll(()=>delivered(delayed),{timeout:15000}).toBe(true);
+    expect(Date.now()-start).toBeGreaterThanOrEqual(5000);
+    await expect.poll(()=>delivered(schedule),{timeout:76000,intervals:[2000]}).toBe(true);
+  } finally {
+    expect((await request.post(app+'/pause',{headers,data:{id:schedule}})).ok()).toBe(true);
+  }
 });

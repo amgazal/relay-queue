@@ -19,13 +19,15 @@
   ./relay schedules [--cursor TOKEN] [--limit N]
   ./relay pause|resume ID
   ./relay stats
+  ./relay overview [--range 1h|24h|7d]
+  ./relay audit [--action ACTION] [--resource_id UUID] [--from UTC] [--to UTC] [--before CURSOR]
 
 Use --payload FILE or --payload - for JSON on stdin (default {}). Add --queue NAME
 to submissions, --before N to attempts and --json for scripts. Use RELAY_URL
 (default http://127.0.0.1:8080) and RELAY_API_KEY_FILE or RELAY_API_KEY.
 Cancel, retry, pause and resume require --yes. Retry extends a dead job by one attempt.`;
   try {
-    const strings = Object.fromEntries("delay attempts key payload queue status type limit cursor before".split(" ").map(k => [k, {
+    const strings = Object.fromEntries("delay attempts key payload queue status type limit cursor before action resource_id from to range priority".split(" ").map(k => [k, {
       type: "string"
     }]));
     const {
@@ -50,7 +52,7 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
     const counts = {
       submit: 1,
       schedule: 3,
-      stats: 0,
+      stats: 0, overview: 0, audit: 0,
       list: 0,
       schedules: 0,
       get: 1,
@@ -63,7 +65,8 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
     if (counts[cmd] !== args.length) throw Error();
     if (["cancel", "retry", "pause", "resume"].includes(cmd) && !v.yes) throw Error();
     const allowed = {
-      submit: ["delay", "attempts", "key", "payload", "queue"],
+      overview: ["range"], audit: ["action","resource_id","from","to","before"],
+      submit: ["priority","delay", "attempts", "key", "payload", "queue"],
       schedule: ["payload", "queue"],
       list: ["limit", "cursor", "type", "status"],
       schedules: ["cursor", "limit"],
@@ -87,6 +90,7 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
           type: id,
           payload,
           queue: v.queue,
+          priority: Number(v.priority ?? 0),
           delay_seconds: Number(v.delay ?? 0),
           max_attempts: Number(v.attempts ?? 5),
           idempotency_key: v.key
@@ -108,6 +112,10 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
       case "attempts":
         data = await client.attempts(id, v.before);
         break;
+      case "overview":
+        data = await client.overview(v.range);
+        break;
+      case "audit":
       case "list":
       case "schedules":
         data = await client[cmd](filters);
@@ -119,13 +127,13 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
         data = await client[cmd](id);
     }
     if (v.json) return console.log(JSON.stringify(data));
-    const rows = data.jobs || data.schedules || data.attempts || [data.counts || data];
+    const rows = cmd === "overview" ? [data] : data.events || data.jobs || data.schedules || data.attempts || [data.counts || data];
     console.table(rows.map(({
       payload,
       last_error,
       ...row
     }) => row));
-    if (data.next_cursor) console.log("Next page with --cursor", data.next_cursor);
+    if (data.next_cursor) console.log(cmd === "audit" ? "Next page with --before" : "Next page with --cursor", data.next_cursor);
   } catch (e) {
     if (!(e instanceof RelayError)) {
       console.error("Check arguments, --yes, credential file and JSON input. Run ./relay help.");
@@ -134,6 +142,7 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
     }
     console.error(e.message, {
       configuration: "Check RELAY_URL and credential.",
+      authorization: "Check queue and priority with ./relay overview.",
       authentication: "Check the application key.",
       conflict: "Check job state or idempotency key.",
       rate_limit: "Back off and retry with the same key.",

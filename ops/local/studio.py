@@ -80,7 +80,7 @@ elif action in ("studio","reports","core"):
     app,key = provision("reports")
     env.update(REPORT_KEY=key,RELAY_WEBHOOK_DESTINATIONS=json.dumps({app+"/generate":{
         "url":"https://reports.test:8443/events","secret":env["REPORT_SECRET"]}}))
-    dc("up","--build","-d","--wait","worker")
+    dc("up","--build","-d","--wait","--scale","worker=2","worker")
     if action != "core":
         dc("up","-d","--force-recreate", "console" if action=="studio" else "reports")
     print("API http://127.0.0.1:8180 • local keys in .local/sandbox and .local/observer")
