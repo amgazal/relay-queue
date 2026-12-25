@@ -31,7 +31,7 @@ func (s server) submitWorkflow(w http.ResponseWriter, r *http.Request) {
 		v := defaults()
 		fields := v.common()
 		fields["key"], fields["after"] = &n.Key, &n.After
-		if !decodeFields(raw, fields) || !v.valid() || !s.allowedKind(r.Context(), v.Type) {
+		if !decodeFields(raw, fields) || !v.valid() || !s.allowedKind(v.Type) {
 			bad(w, nodeHelp)
 			return
 		}

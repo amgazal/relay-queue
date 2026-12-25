@@ -32,6 +32,8 @@ jobs:
           go test -count=1 -race ./...
       - name: Run SDK wire tests
         run: npm --prefix packages/relay-sdk test
+      - name: Run JavaScript and Python workers against a real API
+        run: make test-clients
       - name: Verify saved benchmark evidence
         run: |
           python3 -m unittest discover -s benchmarks -p 'test_*.py'
@@ -39,5 +41,12 @@ jobs:
           python3 benchmarks/review_mixed.py benchmarks/phase13-*.json
       - name: Build and exercise container images
         run: python3 tests/compose_smoke.py
+      - name: Follow the quick start
+        run: |
+          make quickstart
+          npm --prefix examples/worker-node install --no-audit --no-fund
+          timeout 15 node examples/worker-node/worker.js | tee /tmp/worker.log || test $? = 124
+          grep -q 'counting, attempt 1' /tmp/worker.log
+          docker compose -f quickstart.yaml down -v
       - name: Verify hosted images, alerts and mounted credentials locally
         run: sh ops/staging/verify.sh

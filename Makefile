@@ -80,3 +80,9 @@ studio-test:
 	python3 tests/contract.py
 	npm --prefix packages/relay-sdk test
 	npm --prefix dashboard test
+
+.PHONY: test-clients quickstart
+test-clients:
+	sh tests/clients.sh
+quickstart:
+	docker compose -f quickstart.yaml up --build -d --wait

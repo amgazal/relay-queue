@@ -1,0 +1,6 @@
+{
+  "name": "relay-worker-example",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@amgazal/relay-sdk": "file:../../packages/relay-sdk" }
+}

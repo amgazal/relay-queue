@@ -10,6 +10,8 @@ export interface Job {
   predecessor_id?:string;
   id:string; type:string; queue:string; status:JobStatus; priority:number; attempt_count:number;
   max_attempts:number; scheduled_at:string; retry_initial_seconds?:number; retry_max_seconds?:number; schedule_id?:string; occurrence_at?:string; lease_expires_at?:string; created_at?:string; completed_at?:string; last_error?:string;
+  /** What the handler returned. Present when reading one finished job. */
+  result?:JSONValue;
 }
 export type ErrorKind = "configuration"|"transport"|"timeout"|"cancelled"|"authentication"|"authorization"|
   "validation"|"rate_limit"|"missing"|"conflict"|"api"|"protocol";
@@ -18,7 +20,7 @@ export class RelayError extends Error {
   readonly kind:ErrorKind; readonly status?:number;
 }
 export class RelayClient {
-  constructor(options:{baseUrl:string;apiKey:string;timeoutMs?:number});
+  constructor(options:{baseUrl:string;apiKey:string;timeoutMs?:number;/** Permit plain HTTP to a private network name, such as a Compose service. */allowInsecureHttp?:boolean});
   submit(input:Submission,signal?:AbortSignal):Promise<Job>;
   get(id:string,signal?:AbortSignal):Promise<Job>;
   cancel(id:string,signal?:AbortSignal):Promise<Job>;
@@ -29,6 +31,10 @@ export class RelayClient {
   overview(range?:"1h"|"24h"|"7d",signal?:AbortSignal):Promise<Overview>;
   recovery(filters?:{reason?:HoldReason;blocker?:string;after?:string},signal?:AbortSignal):Promise<RecoveryPage>;
   audit(filters?:{action?:string;resource_id?:string;before?:string;from?:string;to?:string},signal?:AbortSignal):Promise<{events:AuditEvent[];next_cursor:string|null}>;
+  claim(input:{worker:string;types:string[];queues?:string[];limit?:number;lease_seconds?:number;wait_seconds?:number},signal?:AbortSignal):Promise<ClaimedJob[]>;
+  heartbeat(id:string,leaseToken:string,leaseSeconds?:number,signal?:AbortSignal):Promise<{lease_expires_at:string}>;
+  complete(id:string,leaseToken:string,result?:JSONValue,signal?:AbortSignal):Promise<void>;
+  fail(id:string,leaseToken:string,error:string,retry?:boolean,signal?:AbortSignal):Promise<void>;
   stats(signal?:AbortSignal):Promise<{counts:Record<JobStatus,number>;queue_depth:number;completions_last_60s:number}>;
   dependencies(id:string,cursor?:string,signal?:AbortSignal):Promise<Dependencies>;
   attempts(id:string,before?:number,signal?:AbortSignal):Promise<{attempts:Attempt[];application_id:string;payload:JSONValue}>;
@@ -84,4 +90,24 @@ export interface RecoveryPage {
   as_of:string; application_id:string; total:number; oldest_seconds:number; next_cursor:string|null;
   jobs:{id:string; predecessor_id:string; blocker:string; blocker_status:JobStatus;
     attempt_count:number; age_seconds:number; affected:number; reason:HoldReason}[];
+}
+
+export interface ClaimedJob {
+  id:string; type:string; queue:string; payload:JSONValue; attempt:number; max_attempts:number;
+  lease_token:string; lease_expires_at:string;
+}
+export interface HandlerContext {
+  id:string; attempt:number; maxAttempts:number;
+  /** Aborts when Relay may have given the job to another worker. Stop side effects when it does. */
+  signal:AbortSignal;
+}
+export type Handler = (payload:any,context:HandlerContext)=>JSONValue|void|Promise<JSONValue|void>;
+export class PermanentError extends Error { constructor(message:string); }
+export class RelayWorker {
+  constructor(client:RelayClient,handlers:Record<string,Handler>,options?:{
+    queues?:string[]; concurrency?:number; leaseSeconds?:number; name?:string; waitSeconds?:number;
+    onError?:(error:Error,job?:ClaimedJob)=>void;
+  });
+  run():Promise<void>;
+  stop(graceMs?:number):Promise<void>;
 }

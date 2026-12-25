@@ -15,7 +15,9 @@ import (
 
 	"github.com/amgazal/relay-queue/internal/api"
 	"github.com/amgazal/relay-queue/internal/database"
+	"github.com/amgazal/relay-queue/internal/queue"
 	"github.com/amgazal/relay-queue/internal/scheduler"
+	"github.com/amgazal/relay-queue/migrations"
 )
 
 func policy() (api.Policy, error) {
@@ -52,6 +54,13 @@ func run(ctx context.Context, log *slog.Logger) error {
 			return errors.New("invalid RELAY_MAX_ACTIVE_JOBS")
 		}
 	}
+	if on, _ := strconv.ParseBool(os.Getenv("RELAY_AUTO_MIGRATE")); on {
+		added, err := migrations.Apply(ctx, pool)
+		if err != nil {
+			return fmt.Errorf("migrate: %w", err)
+		}
+		log.Info("schema ready", "component", "migrations", "added", len(added))
+	}
 	m := metrics.New(pool)
 	p, err := policy()
 	if err != nil {
@@ -61,6 +70,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	p.Hub = queue.NewHub()
 	handler, err := api.WithPolicy(pool, os.Getenv("RELAY_API_KEY"), limit, log.With("component", "api"), m, p)
 	if err != nil {
 		return fmt.Errorf("check RELAY_API_KEY: %w", err)
@@ -96,6 +106,13 @@ func run(ctx context.Context, log *slog.Logger) error {
 		scheduler.WithMetrics(pool, limit, m).Run(scheduling, interval, log.With("component", "scheduler"))
 	}()
 	defer func() { stop(); <-stopped }()
+	remote := queue.WithMetrics(pool, m)
+	if !p.WebhooksOnly {
+		go p.Hub.Run(scheduling, remote)
+	}
+	// Without this, a deployment with only remote workers would never recover
+	// a job whose worker died.
+	go recoverLeases(scheduling, remote, log.With("component", "recovery"))
 	done := make(chan error, 1)
 	go func() { done <- srv.ListenAndServe() }()
 	select {
@@ -111,6 +128,24 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 	return nil
 }
+func recoverLeases(ctx context.Context, q *queue.Queue, log *slog.Logger) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		n, err := q.ReapExpired(ctx, 100)
+		if err != nil && ctx.Err() == nil {
+			log.Warn("recovery failed", "error_category", "database")
+		} else if n > 0 {
+			log.Info("expired leases recovered", "count", n)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "hosted" && os.Getenv("RELAY_ENV") != "production" {
 		slog.Error("hosted image requires production configuration")
@@ -132,7 +167,7 @@ func main() {
 	defer cancel()
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	if err := run(ctx, log); err != nil {
-		log.Error("API stopped", "component", "api", "error_category", "startup_or_listener")
+		log.Error("API stopped", "component", "api", "error_category", "startup_or_listener", "error", err)
 		os.Exit(1)
 	}
 }

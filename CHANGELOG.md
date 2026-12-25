@@ -1,0 +1,17 @@
+# Changelog
+
+## 1.0.0
+
+- **Remote workers.** Applications can claim, renew, complete and fail their own jobs over HTTP, so handlers live in their own code. [Guide](docs/WORKERS.md)
+- `RelayWorker` in the JavaScript SDK, and a Python client with no dependencies.
+- Jobs can store a result of up to 64 KB (migration 011).
+- `relay-admin migrate` and `RELAY_AUTO_MIGRATE` apply the schema without `psql`. `relay-admin setup` creates an application and its key in one step.
+- `quickstart.yaml` runs Relay with one command.
+- The API now recovers expired claims itself, so a deployment without the Go worker is complete.
+- Released under the MIT license.
+
+**Changed:** applications can submit any job type, where only built-in types were accepted before. The Go worker now leaves types it doesn't know in the queue instead of failing them.
+
+## Before 1.0
+
+Workflows, wake-ups, job dependencies, per-application limits, recovery, the console and signed webhooks. The records in `docs/PHASE10.md` to `docs/PHASE17.md` cover how each was built and measured.

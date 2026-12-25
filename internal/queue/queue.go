@@ -37,6 +37,9 @@ type Queue struct {
 	pool    *pgxpool.Pool
 	Metrics *metrics.Metrics
 	Routes  []string
+	// Kinds limits claims to types this worker can run. Nil claims any type.
+	Kinds []string
+	owner string // set only for remote claims
 }
 
 func New(pool *pgxpool.Pool) *Queue { return WithMetrics(pool, metrics.New(nil)) }
@@ -206,6 +209,15 @@ func (q *Queue) Claim(ctx context.Context, worker string, limit int, lease time.
 	if len(routes) == 1 {
 		routeFilter, routeArg = "queue_name=$4", routes[0]
 	}
+	args := []any{limit, worker, lease.Microseconds(), routeArg}
+	if q.Kinds != nil {
+		args = append(args, q.Kinds)
+		routeFilter += fmt.Sprintf(" AND j.kind=ANY($%d::text[])", len(args))
+	}
+	if q.owner != "" {
+		args = append(args, q.owner)
+		routeFilter += fmt.Sprintf(" AND j.application_id=$%d", len(args))
+	}
 	rows, err := q.pool.Query(ctx, `WITH candidates AS (
  SELECT j.id FROM jobs j JOIN applications a ON a.id=j.application_id
  WHERE j.priority<=a.max_priority AND (cardinality(a.allowed_queues)=0 OR j.queue_name=ANY(a.allowed_queues))
@@ -223,7 +235,7 @@ func (q *Queue) Claim(ctx context.Context, worker string, limit int, lease time.
  INSERT INTO job_attempts(job_id,attempt_number,worker_id,lock_token,started_at)
  SELECT id,attempt_count,lease_owner,lock_token,clock_timestamp() FROM claimed RETURNING job_id
  ) SELECT `+fields+`,j.lock_token::text,j.lease_expires_at FROM claimed j JOIN history h ON h.job_id=j.id
- ORDER BY j.priority DESC,j.available_at,j.id`, limit, worker, lease.Microseconds(), routeArg)
+ ORDER BY j.priority DESC,j.available_at,j.id`, args...)
 	if err != nil {
 		return nil, err
 	}

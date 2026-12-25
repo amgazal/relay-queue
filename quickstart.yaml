@@ -1,0 +1,29 @@
+# Relay for local development: PostgreSQL and one Relay container.
+#   docker compose -f quickstart.yaml up -d --wait
+# The key below is public. For anything reachable by others, follow docs/DEPLOYMENT.md.
+name: relay-quickstart
+services:
+  db:
+    image: postgres:17
+    environment: {POSTGRES_USER: relay, POSTGRES_PASSWORD: relay_local, POSTGRES_DB: relay}
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "relay", "-d", "relay", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 30
+  relay:
+    build: {context: ., target: api}
+    depends_on: {db: {condition: service_healthy}}
+    environment:
+      RELAY_DATABASE_URL: postgres://relay:relay_local@db:5432/relay
+      RELAY_AUTO_MIGRATE: "true"
+      RELAY_API_ADDR: 0.0.0.0:8080
+      RELAY_API_METRICS_ADDR: ""
+      RELAY_API_KEY: ${RELAY_API_KEY:-local-development-key}
+    ports: ["127.0.0.1:${RELAY_PORT:-8080}:8080"]
+    healthcheck:
+      test: ["CMD", "/relay-api", "ready"]
+      interval: 2s
+      retries: 30
+volumes:
+  data:

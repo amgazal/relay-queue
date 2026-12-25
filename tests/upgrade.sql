@@ -48,4 +48,15 @@ BEGIN
  IF EXISTS (SELECT FROM jobs WHERE workflow_id IS NOT NULL OR unmet<>0) OR EXISTS (SELECT FROM workflows)
  THEN RAISE EXCEPTION 'unexpected workflow'; END IF;
 END $$;
+\ir ../migrations/011_remote_workers.sql
+DO $$
+BEGIN
+ IF EXISTS (SELECT FROM jobs WHERE result IS NOT NULL)
+ THEN RAISE EXCEPTION 'unexpected result'; END IF;
+ BEGIN
+  UPDATE jobs SET result='1' WHERE state<>'succeeded';
+  RAISE EXCEPTION 'an unfinished job accepted a result';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+END $$;
 ROLLBACK;

@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"github.com/amgazal/relay-queue/internal/metrics"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -120,6 +122,8 @@ func run(ctx context.Context, log *slog.Logger) error {
 			}
 		}
 	}
+	// Leave other types for the application's own workers.
+	q.Kinds = slices.Sorted(maps.Keys(handlers))
 	w, err := worker.New(q, cfg, handlers, log)
 	if err != nil {
 		return err
