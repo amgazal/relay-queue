@@ -28,7 +28,7 @@ Jobs run **at least once**. Short transactions using `FOR UPDATE SKIP LOCKED` le
 ```sh
 git clone https://github.com/amgazal/relay-queue.git && cd relay-queue
 docker compose -f quickstart.yaml up -d --wait
-npm install https://github.com/amgazal/relay-queue/releases/latest/download/relay-sdk.tgz   # in your project
+npm install github:amgazal/relay-queue   # in your project
 ```
 
 ```js

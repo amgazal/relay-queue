@@ -1,0 +1,12 @@
+{
+  "name": "@amgazal/relay-sdk",
+  "version": "1.0.0",
+  "description": "Client and worker for the Relay job queue. This file lets npm install the SDK straight from GitHub.",
+  "license": "MIT",
+  "repository": "github:amgazal/relay-queue",
+  "engines": { "node": ">=22" },
+  "exports": {
+    ".": { "types": "./packages/relay-sdk/index.d.ts", "import": "./packages/relay-sdk/index.js" }
+  },
+  "files": ["packages/relay-sdk/index.js", "packages/relay-sdk/index.d.ts", "packages/relay-sdk/package.json"]
+}
