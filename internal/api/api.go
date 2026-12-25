@@ -35,6 +35,8 @@ type Policy struct {
 	Observer     string
 	MaxInFlight  int
 	WebhooksOnly bool
+	// Hub wakes requests that are waiting for work. Without one they look every second.
+	Hub *queue.Hub
 }
 
 type server struct {
@@ -43,6 +45,8 @@ type server struct {
 	pool      *pgxpool.Pool
 	limit     int
 	schedules *scheduler.Scheduler
+	hub       *queue.Hub
+	waiting   chan struct{}
 }
 
 func write(w http.ResponseWriter, status int, v any) {
@@ -87,6 +91,9 @@ type response struct {
 	status int
 }
 
+// Unwrap lets a waiting claim extend its own write deadline.
+func (w *response) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 func (w *response) WriteHeader(code int) { w.status = code; w.ResponseWriter.WriteHeader(code) }
 
 func New(pool *pgxpool.Pool, key string, limit int, log *slog.Logger) (http.Handler, error) {
@@ -100,7 +107,10 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 		return nil, errors.New("invalid API configuration")
 	}
 	slots := make(chan struct{}, policy.MaxInFlight)
-	s := server{policy, queue.WithMetrics(pool, m), pool, limit, scheduler.WithMetrics(pool, limit, m)}
+	if policy.Hub == nil {
+		policy.Hub = queue.NewHub()
+	}
+	s := server{policy, queue.WithMetrics(pool, m), pool, limit, scheduler.WithMetrics(pool, limit, m), policy.Hub, make(chan struct{}, waiters)}
 	digest := sha256.Sum256([]byte(key))
 	mux := http.NewServeMux()
 	routes := make(map[string]bool)
@@ -126,6 +136,12 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 	handle("GET /v1/jobs/{id}", s.job)
 	handle("POST /v1/jobs/{id}/cancel", s.job)
 	handle("POST /v1/jobs/{id}/retry", s.job)
+	if !policy.WebhooksOnly {
+		handle(claimRoute, s.claim)
+		handle("POST /v1/jobs/{id}/heartbeat", s.settle)
+		handle("POST /v1/jobs/{id}/complete", s.settle)
+		handle("POST /v1/jobs/{id}/fail", s.settle)
+	}
 	handle("POST /v1/workflows", s.submitWorkflow)
 	handle("GET /v1/workflows", s.listWorkflows)
 	handle("GET /v1/workflows/{id}", s.workflow)
@@ -174,7 +190,9 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 		}()
 		// Bound concurrent authentication, body buffering and database work.
 		// Keep the cheap liveness probe available during overload.
-		if cap(slots) > 0 && r.URL.Path != "/healthz" {
+		// A waiting claim has its own, larger limit.
+		polling := r.Method == http.MethodPost && r.URL.Path == "/v1/claims"
+		if cap(slots) > 0 && r.URL.Path != "/healthz" && !polling {
 			select {
 			case slots <- struct{}{}:
 				defer func() { <-slots }()
@@ -184,7 +202,11 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 				return
 			}
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		budget := 5 * time.Second
+		if polling {
+			budget += maxWait * time.Second
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), budget)
 		defer cancel()
 		if r.URL.Path == "/v1" || strings.HasPrefix(r.URL.Path, "/v1/") {
 			token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -217,6 +239,7 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 	}), nil
 }
 
+const claimRoute = "POST /v1/claims"
 const bodyLimit = 1 << 20
 
 type submission struct {
@@ -231,18 +254,10 @@ type submission struct {
 	Key              *string
 }
 
-func (s server) allowedKind(ctx context.Context, kind string) bool {
-	if s.policy.WebhooksOnly {
-		return kind == "webhook.deliver"
-	}
-	if application.ID(ctx) == application.Legacy {
-		return true
-	}
-	switch kind {
-	case "demo.noop", "demo.sleep", "demo.fail", "demo.wait", "webhook.deliver":
-		return true
-	}
-	return false
+// allowedKind accepts any type, because an application can run its own workers.
+// A hosted deployment that only delivers webhooks accepts nothing else.
+func (s server) allowedKind(kind string) bool {
+	return !s.policy.WebhooksOnly || kind == "webhook.deliver"
 }
 func defaults() submission {
 	return submission{Initial: 1, Ceiling: 300, Max: 5, Queue: "default"}
@@ -300,7 +315,7 @@ func (s server) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input, ok := decode(data)
-	if !ok || !s.allowedKind(r.Context(), input.Type) {
+	if !ok || !s.allowedKind(input.Type) {
 		bad(w, "Check type, payload, queue and numeric limits. Retry bounds must satisfy 1 ≤ initial ≤ maximum ≤ 3600.")
 		return
 	}
@@ -444,7 +459,7 @@ func (s server) createSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := scheduler.Input{Queue: "default"}
-	if !decodeFields(data, map[string]any{"queue": &in.Queue, "name": &in.Name, "cron": &in.Cron, "type": &in.Kind, "payload": &in.Payload}) || !queue.ValidRoute(in.Queue) || !s.allowedKind(r.Context(), in.Kind) {
+	if !decodeFields(data, map[string]any{"queue": &in.Queue, "name": &in.Name, "cron": &in.Cron, "type": &in.Kind, "payload": &in.Payload}) || !queue.ValidRoute(in.Queue) || !s.allowedKind(in.Kind) {
 		bad(w, "Invalid schedule submission.")
 		return
 	}

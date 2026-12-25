@@ -11,3 +11,7 @@
 /dashboard/node_modules/
 /dashboard/dist/
 /dashboard/test-results/
+__pycache__/
+*.egg-info/
+/examples/worker-node/node_modules/
+/examples/worker-node/package-lock.json

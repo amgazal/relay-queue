@@ -1,0 +1,38 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build
+        run: |
+          mkdir -p out
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+            os=${target%/*} arch=${target#*/} dir="relay_${target%/*}_${target#*/}"
+            mkdir "$dir"
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -mod=readonly -trimpath -ldflags="-s -w" -o "$dir/" ./cmd/relay-api ./cmd/relay-worker ./cmd/relay-admin
+            cp LICENSE docs/WORKERS.md "$dir/"
+            if [ "$os" = windows ]; then zip -qr "out/$dir.zip" "$dir"; else tar -czf "out/$dir.tar.gz" "$dir"; fi
+          done
+          (cd packages/relay-sdk && npm pack --silent --pack-destination ../../out)
+          mv out/amgazal-relay-sdk-*.tgz out/relay-sdk.tgz
+          (cd out && sha256sum * > checksums.txt)
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '$0 == "## " v {on=1; next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" out/* --title "Relay ${GITHUB_REF_NAME#v}" --notes-file notes.md --repo "$GITHUB_REPOSITORY"

@@ -8,7 +8,7 @@ The local base URL is `http://127.0.0.1:8080`. Supply `Authorization: Bearer <ke
 
 | Field | Rules |
 | --- | --- |
-| type | Required nonblank string, at most 128 UTF-8 bytes. Provisioned applications must select a registered type from the integration guide. |
+| type | Required nonblank string, at most 128 UTF-8 bytes. Use any name your own workers handle. `webhook.deliver` and `demo.*` run on the built-in worker. |
 | queue | Optional workload route, default `default`. See [queue naming and consumption](APPLICATIONS.md). |
 | payload | Required JSON value, including null, representable as PostgreSQL jsonb. |
 | priority | Integer from −1000 to 1000. Default 0. Higher runs first among eligible jobs. |
@@ -56,7 +56,7 @@ Send an empty body. Both return the updated job detail on success (200), 404 for
 
 `GET /v1/stats` returns application-scoped counts for all five states, queue_depth (all queued jobs including delayed jobs), running and dead counts, oldest_queued_age_seconds (since creation, null if empty), and completions_last_60s (successful completions during the trailing minute). All metrics come from a single database snapshot.
 
-`GET /healthz` returns 200 with `{"status":"alive"}`. `GET /readyz` returns 200 with `{"status":"ready"}` when the PostgreSQL session is writable, the migration ledger matches versions 1–10 and core relations resolve. Failure or a timeout after one second returns 503. Both probes are public.
+`GET /healthz` returns 200 with `{"status":"alive"}`. `GET /readyz` returns 200 with `{"status":"ready"}` when the PostgreSQL session is writable, the migration ledger matches versions 1–11 and core relations resolve. Failure or a timeout after one second returns 503. Both probes are public.
 
 ## Admission and errors
 
@@ -159,6 +159,10 @@ Other states report their lifecycle status. Overview eligibility counts work rea
 `POST /v1/workflows` accepts a name, an optional `idempotency_key` and 1 to 100 jobs with up to 500 links. Each job takes the fields of a normal submission plus a `key` that is unique in the workflow and an `after` list of the keys it waits for. Relay stores all of it or none of it. A cycle, an unknown key or a duplicate key returns 400 and names the jobs involved. An identical replay returns the original workflow with 200, and different content under the same key returns 409.
 
 `GET /v1/workflows` lists workflows, newest first, with a count of jobs in each state. `GET /v1/workflows/{id}` adds every job, how many prerequisites each still waits on (`waiting_on`) and, once all jobs succeed, the `critical_path` that set the finish time. `POST /v1/workflows/{id}/cancel` cancels jobs that have not started. `POST /v1/workflows/{id}/retry` gives each failed job one more attempt. See [Workflows](WORKFLOWS.md).
+
+## Remote workers (migration 011)
+
+Workers in your own code use `POST /v1/claims` and then `heartbeat`, `complete` or `fail` under `/v1/jobs/{id}`. Each needs the `lease_token` from the claim. A claim only returns jobs that belong to the calling application, with a type the worker listed. The error `LEASE_LOST` (409) means another worker may already have the job. See [Write your own workers](WORKERS.md). A deployment with `RELAY_WEBHOOKS_ONLY` set doesn't offer these routes.
 
 ## Recovery and retention snapshots
 

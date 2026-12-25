@@ -4,25 +4,49 @@ Relay is a background job queue written in Go. PostgreSQL is the only thing it n
 
 ![A workflow graph in the Relay console, with the slowest chain highlighted](docs/screenshots/workflow-graph.png)
 
+- **Your code, your language.** Handlers run inside your own application, with a client for JavaScript and one for Python. Four HTTP requests cover anything else. [Guide](docs/WORKERS.md)
 - **Survives worker crashes.** In a four-worker crash test, all 10,003 accepted jobs were accounted for: 10,002 succeeded and one ran out of attempts on purpose. A webhook interrupted mid-delivery was sent twice and recorded once. [Evidence](docs/BENCHMARKS.md)
 - **Workflows.** Submit up to 100 linked jobs in one request. A failure holds only the jobs that depend on it, and a retry carries on from there. [Guide](docs/WORKFLOWS.md)
 - **Starts quickly.** PostgreSQL wakes idle workers, so a job is claimed about 2 ms after submission, down from 119 ms with polling (local medians). Idle workers send 75% fewer queries. [Measurements](docs/WORKFLOWS.md#wake-ups)
 - **Limits each application.** Each application has its own keys, limits and history. Capping a large tenant cut a small one's p95 wait from 2,042 to 468 ms in a local test, at the cost of 27% of total throughput. [Trade-offs](docs/PHASE15.md)
-- **Ready to look inside.** A web console, a command line tool, a Node SDK, Prometheus metrics and an audit log.
+- **Ready to look inside.** A web console, a command line tool, Prometheus metrics and an audit log.
 
 ```mermaid
 flowchart LR
     Client -->|authenticated HTTP| API[API and scheduler]
     API -->|submit or schedule| DB[(PostgreSQL 17)]
-    DB -.->|wake up| Workers
-    Workers[Go workers] <-->|claim, renew, finalize| DB
-    Workers -->|signed HTTPS| Receiver[Demo receiver]
-    Receiver -->|unique event ID| DB
+    DB -.->|wake up| API
+    App[Workers in your app] <-->|claim, renew, finish| API
+    DB <--> Built[Webhook worker]
+    Built -->|signed HTTPS| Receiver[Your endpoint]
 ```
 
 Jobs run **at least once**. Short transactions using `FOR UPDATE SKIP LOCKED` let workers claim different rows at the same time. A fresh token and an expiring lease protect each claim, and every attempt is kept in its own table. If a worker dies after sending a webhook, Relay sends it again with the same event ID so the receiver can apply it once.
 
-## Try Relay locally
+## Use it in your app
+
+```sh
+git clone https://github.com/amgazal/relay-queue.git && cd relay-queue
+docker compose -f quickstart.yaml up -d --wait
+npm install https://github.com/amgazal/relay-queue/releases/latest/download/relay-sdk.tgz   # in your project
+```
+
+```js
+import { RelayClient, RelayWorker } from "@amgazal/relay-sdk";
+
+const relay = new RelayClient({ baseUrl: "http://127.0.0.1:8080", apiKey: "local-development-key" });
+
+const worker = new RelayWorker(relay, {
+  "invoice.render": async ({ orderId }, { signal }) => ({ url: await renderInvoice(orderId, signal) })
+});
+worker.run();
+
+await relay.submit({ type: "invoice.render", payload: { orderId: 42 }, idempotency_key: "invoice-42" });
+```
+
+The [worker guide](docs/WORKERS.md) has the same in Python, running without Docker, and what to know before relying on it. [Resolve](https://github.com/amgazal/Resolve), an IT help desk, uses Relay this way for its background work.
+
+## Try the console
 
 Install Docker with Compose and a local Unix socket context, Make, Python 3 and Node 22+ with npm. Use the isolated studio stack. No provider account is required.
 
@@ -52,59 +76,12 @@ Run `make studio-logs` for logs and `make studio-down` to stop the studio and re
 
 - **Chain two existing jobs.** `./relay submit TYPE --after JOB_ID` makes one job wait for another that was already submitted. [Details](docs/PHASE16.md)
 - **Recover held work.** Choose **Stop at report** in Ledger, then use **Recovery** in the console to find the failed job and retry it. [Operator guide](docs/RUNBOOK.md#recovery-and-retention)
-- **See a real integration.** [Resolve](https://github.com/amgazal/Resolve), an IT support app, records an event with each new ticket, publishes it through Relay and shows the requester a confirmation. Its RELAY.md has the setup.
-
-## Integrate from Node
-
-From a server-side Node application, install the local package with `npm install /absolute/path/to/relay-queue/packages/relay-sdk`. Keep the bearer outside frontend code.
-
-```js
-import {readFileSync} from "node:fs";
-import {RelayClient} from "@amgazal/relay-sdk";
-
-const relay = new RelayClient({
-  baseUrl: process.env.RELAY_URL,
-  apiKey: readFileSync(process.env.RELAY_API_KEY_FILE, "utf8").trim()
-});
-const job = await relay.submit({
-  type: "demo.sleep", payload: {}, idempotency_key: "invoice-100",
-  max_attempts: 5, retry_initial_seconds: 2, retry_max_seconds: 60
-});
-console.log(await relay.get(job.id));
-```
-
-For real integrations, commit an outbox event alongside the business change. Submit `webhook.deliver` using the event UUID as an idempotency key and an operator-configured destination. Verify the signature over the original bytes and atomically record the receiver receipt with the effect. [Webhook protocol](docs/WEBHOOKS.md) · [API guide](docs/API.md) · [SDK](packages/relay-sdk/README.md).
 
 ## Sharing execution capacity
 
 Operators can set a fleet-wide running-job cap, priority ceiling, queue allowlist and intake budget with [relay-admin](docs/RUNBOOK.md#execution-policy). Applications start with unrestricted execution. A ceiling can protect another tenant during a burst and leave slots idle afterward. There is no guaranteed share or latency bound.
 
 Use `./relay overview --range 1h --json` and `./relay audit --action job.retry --json` with your application credentials. The console shows current capacity, latency percentiles and searchable management history. An independent observer can inspect worker instances and fleet history. See [measured trade-offs and reproduction](docs/PHASE15.md).
-
-## Quick start without the dashboard
-
-From a fresh clone, use Docker with Compose, OpenSSL, curl and Python 3. Run these commands in the same shell. PostgreSQL and the API bind to host loopback by default.
-
-```sh
-git clone https://github.com/amgazal/relay-queue.git
-cd relay-queue
-cp -n .env.example .env
-docker compose up --build -d --wait
-curl -fsS http://127.0.0.1:8080/readyz
-
-base=http://127.0.0.1:8080/v1
-app=$(docker compose exec -T api /relay-admin create "Quick start")
-issued=$(docker compose exec -T api /relay-admin issue "$app")
-auth="Authorization: Bearer ${issued#* }"
-unset issued
-job_id=$(curl -fsS -H "$auth" -H 'Content-Type: application/json' \
-  -d '{"type":"demo.sleep","payload":{},"idempotency_key":"first-job"}' "$base/jobs" |
-  python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-curl -fsS -H "$auth" "$base/jobs/$job_id"
-docker compose up -d --scale worker=2
-```
-
-Poll the job URL again to see its terminal state. An identical submission with the same key returns the original job. Use `docker compose --profile demo down` to stop the stack and retain its volumes.
 
 ## Demonstrate the failure cases
 
@@ -117,9 +94,9 @@ Poll the job URL again to see its terminal state. An identical submission with t
 
 For an interactive walkthrough, the [runbook](docs/RUNBOOK.md) covers job inspection, retries and recurring schedules. The [Compose webhook demo](docs/DEPLOYMENT.md#optional-webhook-profile) uses a configured HTTPS destination. Submitting its example twice creates two jobs and one receiver effect.
 
-## Historical v1.0 performance
+## Throughput
 
-Local Apple M1, eight Docker CPUs, PostgreSQL 17.12. Each figure below is the median of three 2,000-job bursts; each worker had four execution slots.
+Measured before workflows and remote workers were added. Local Apple M1, eight Docker CPUs, PostgreSQL 17.12. Each figure below is the median of three 2,000-job bursts; each worker had four execution slots.
 
 | Workload | Workers | Completed jobs/s | Enqueue p99 | End-to-end p99 |
 | --- | ---: | ---: | ---: | ---: |
@@ -146,6 +123,7 @@ CI runs formatting, vet, build, the race-enabled Go suite against PostgreSQL, sc
 | Guide | Use it for |
 | --- | --- |
 | [Architecture](docs/ARCHITECTURE.md) · [Design decisions](docs/DESIGN.md) | Claim and lease diagrams, state transitions, scheduling policy and tradeoffs |
+| [Writing workers](docs/WORKERS.md) | JavaScript, Python and plain HTTP |
 | [Workflows and wake-ups](docs/WORKFLOWS.md) | Linked jobs, failure behavior and pickup latency |
 | [HTTP API](docs/API.md) | Authentication, submission, inspection, pagination and schedules |
 | [Deployment](docs/DEPLOYMENT.md) · [Runbook](docs/RUNBOOK.md) | Configuration, startup, backups and diagnosing stalled work |
@@ -157,4 +135,4 @@ Work was done in phases, and each has a record of what was tried, measured and r
 
 ## License
 
-License selection is pending.
+[MIT](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md) to help and [SECURITY.md](SECURITY.md) to report a problem privately.

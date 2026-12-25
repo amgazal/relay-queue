@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "relay-queue"
+version = "1.0.0"
+description = "Client and worker for the Relay job queue"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/amgazal/relay-queue"
+
+[tool.setuptools]
+packages = ["relay_queue"]
+
+[tool.setuptools.package-data]
+relay_queue = ["py.typed"]

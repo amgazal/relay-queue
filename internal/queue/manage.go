@@ -2,6 +2,7 @@ package queue
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/amgazal/relay-queue/internal/application"
 	"time"
@@ -46,25 +47,26 @@ type Detail struct {
 	Occurrence   *time.Time `json:"occurrence_at,omitempty"`
 	Lease        *time.Time `json:"lease_expires_at,omitempty"`
 
-	Queue     string     `json:"queue"`
-	ID        string     `json:"id"`
-	Kind      string     `json:"type"`
-	Status    string     `json:"status"`
-	Priority  int32      `json:"priority"`
-	Attempts  int32      `json:"attempt_count"`
-	Max       int32      `json:"max_attempts"`
-	Created   time.Time  `json:"created_at"`
-	Scheduled time.Time  `json:"scheduled_at"`
-	Completed *time.Time `json:"completed_at,omitempty"`
-	LastError *string    `json:"last_error,omitempty"`
+	Queue     string          `json:"queue"`
+	ID        string          `json:"id"`
+	Kind      string          `json:"type"`
+	Status    string          `json:"status"`
+	Priority  int32           `json:"priority"`
+	Attempts  int32           `json:"attempt_count"`
+	Max       int32           `json:"max_attempts"`
+	Created   time.Time       `json:"created_at"`
+	Scheduled time.Time       `json:"scheduled_at"`
+	Completed *time.Time      `json:"completed_at,omitempty"`
+	LastError *string         `json:"last_error,omitempty"`
+	Result    json.RawMessage `json:"result,omitempty"`
 }
 
 const detailFields = `j.predecessor_id::text,j.workflow_id::text,j.workflow_key,j.unmet,j.retry_initial_seconds,j.retry_max_seconds,j.schedule_id::text,j.occurrence_at,j.lease_expires_at,j.queue_name,j.id::text,j.kind,j.state,j.priority,j.attempt_count,j.max_attempts,j.created_at,j.available_at,j.completed_at,
- (SELECT error_message FROM job_attempts WHERE job_id=j.id AND error_message IS NOT NULL ORDER BY attempt_number DESC LIMIT 1)`
+ (SELECT error_message FROM job_attempts WHERE job_id=j.id AND error_message IS NOT NULL ORDER BY attempt_number DESC LIMIT 1),j.result`
 
 func scanDetail(row pgx.Row) (Detail, error) {
 	var d Detail
-	err := row.Scan(&d.Predecessor, &d.Workflow, &d.WorkflowKey, &d.Waiting, &d.RetryInitial, &d.RetryMax, &d.Schedule, &d.Occurrence, &d.Lease, &d.Queue, &d.ID, &d.Kind, &d.Status, &d.Priority, &d.Attempts, &d.Max, &d.Created, &d.Scheduled, &d.Completed, &d.LastError)
+	err := row.Scan(&d.Predecessor, &d.Workflow, &d.WorkflowKey, &d.Waiting, &d.RetryInitial, &d.RetryMax, &d.Schedule, &d.Occurrence, &d.Lease, &d.Queue, &d.ID, &d.Kind, &d.Status, &d.Priority, &d.Attempts, &d.Max, &d.Created, &d.Scheduled, &d.Completed, &d.LastError, &d.Result)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrMissing
 	}
@@ -103,7 +105,11 @@ func (q *Queue) Search(ctx context.Context, status, kind string, after *Cursor, 
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Detail, error) { return scanDetail(r) })
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Detail, error) {
+		d, err := scanDetail(r)
+		d.Result = nil // Read results one job at a time; a page of them could be megabytes.
+		return d, err
+	})
 }
 func (q *Queue) Cancel(ctx context.Context, id string) (Detail, error) {
 	return q.transition(ctx, id, false, 0)

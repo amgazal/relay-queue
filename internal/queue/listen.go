@@ -12,6 +12,21 @@ import (
 // It holds its own connection, separate from the pool, and returns when that
 // connection fails or ctx ends. Notifications are hints: callers keep polling.
 func (q *Queue) Listen(ctx context.Context, wake func()) error {
+	routes := q.Routes
+	if routes == nil {
+		routes = []string{"default"}
+	}
+	return q.listen(ctx, func(route string) bool {
+		if route != "" && !slices.Contains(routes, route) {
+			return false
+		}
+		wake()
+		return true
+	})
+}
+
+// listen reports each route with new work, and an empty route once connected.
+func (q *Queue) listen(ctx context.Context, wake func(route string) bool) error {
 	conn, err := pgx.ConnectConfig(ctx, q.pool.Config().ConnConfig)
 	if err != nil {
 		return err
@@ -27,19 +42,14 @@ func (q *Queue) Listen(ctx context.Context, wake func()) error {
 	q.Metrics.Listening.Set(1)
 	defer q.Metrics.Listening.Set(0)
 	// Work may have arrived before LISTEN took effect.
-	wake()
-	routes := q.Routes
-	if routes == nil {
-		routes = []string{"default"}
-	}
+	wake("")
 	for {
 		note, err := conn.WaitForNotification(ctx)
 		if err != nil {
 			return err
 		}
-		if slices.Contains(routes, note.Payload) {
+		if wake(note.Payload) {
 			q.Metrics.Wakeups.Inc()
-			wake()
 		}
 	}
 }

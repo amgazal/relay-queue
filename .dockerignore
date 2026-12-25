@@ -5,6 +5,8 @@
 !cmd/**
 !internal/
 !internal/**
+!migrations/
+!migrations/**
 **/*_test.go
 **/.env
 **/.env.*

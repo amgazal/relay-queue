@@ -1,10 +1,30 @@
 {
   "name": "@amgazal/relay-sdk",
-  "version": "0.5.0",
-  "private": true,
+  "version": "1.0.0",
   "type": "module",
-  "engines": {"node": ">=22"},
-  "exports": {".": {"types": "./index.d.ts", "import": "./index.js"}},
-  "files": ["index.js","index.d.ts","README.md"],
-  "scripts": {"test": "node --test test.js"}
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test.js"
+  },
+  "license": "MIT",
+  "description": "Client and worker for the Relay job queue",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/amgazal/relay-queue.git",
+    "directory": "packages/relay-sdk"
+  }
 }
