@@ -1,0 +1,141 @@
+{
+  "cpus": 2,
+  "go": "go1.27.5",
+  "measured_at": "2026-12-25",
+  "medians": {
+    "notify": {
+      "mode": "notify",
+      "idle_claims_per_second": 16,
+      "pickup_p50_ms": 2.1245000000000003,
+      "pickup_p95_ms": 2.80915,
+      "pickup_p99_ms": 3.91011,
+      "five_stage_workflow_p50_ms": 19.795,
+      "five_stage_workflow_p95_ms": 28.3857,
+      "burst_completions_per_second": 465.89576244399785
+    },
+    "polling": {
+      "mode": "polling",
+      "idle_claims_per_second": 64,
+      "pickup_p50_ms": 119.269,
+      "pickup_p95_ms": 229.95169999999996,
+      "pickup_p99_ms": 240.61621,
+      "five_stage_workflow_p50_ms": 86.05199999999999,
+      "five_stage_workflow_p95_ms": 218.94769999999994,
+      "burst_completions_per_second": 342.4183512913493
+    }
+  },
+  "platform": "linux/amd64",
+  "postgres": "17.12",
+  "runs": [
+    {
+      "mode": "polling",
+      "idle_claims_per_second": 64,
+      "pickup_p50_ms": 118.1525,
+      "pickup_p95_ms": 229.95169999999996,
+      "pickup_p99_ms": 240.39766,
+      "five_stage_workflow_p50_ms": 63.8425,
+      "five_stage_workflow_p95_ms": 197.83689999999996,
+      "burst_completions_per_second": 333.79013815521415
+    },
+    {
+      "mode": "notify",
+      "idle_claims_per_second": 16,
+      "pickup_p50_ms": 2.1245000000000003,
+      "pickup_p95_ms": 2.80915,
+      "pickup_p99_ms": 3.91011,
+      "five_stage_workflow_p50_ms": 23.298499999999997,
+      "five_stage_workflow_p95_ms": 28.3857,
+      "burst_completions_per_second": 465.89576244399785
+    },
+    {
+      "mode": "notify",
+      "idle_claims_per_second": 16,
+      "pickup_p50_ms": 2.34,
+      "pickup_p95_ms": 3.002699999999999,
+      "pickup_p99_ms": 3.708229999999998,
+      "five_stage_workflow_p50_ms": 19.293999999999997,
+      "five_stage_workflow_p95_ms": 26.5763,
+      "burst_completions_per_second": 508.71768907052723
+    },
+    {
+      "mode": "polling",
+      "idle_claims_per_second": 64,
+      "pickup_p50_ms": 120.31049999999999,
+      "pickup_p95_ms": 231.93249999999998,
+      "pickup_p99_ms": 241.94890999999998,
+      "five_stage_workflow_p50_ms": 45.627,
+      "five_stage_workflow_p95_ms": 163.32094999999998,
+      "burst_completions_per_second": 229.10816416901204
+    },
+    {
+      "mode": "polling",
+      "idle_claims_per_second": 64,
+      "pickup_p50_ms": 117.5795,
+      "pickup_p95_ms": 229.12514999999993,
+      "pickup_p99_ms": 240.45058999999998,
+      "five_stage_workflow_p50_ms": 96.451,
+      "five_stage_workflow_p95_ms": 222.17329999999998,
+      "burst_completions_per_second": 342.4183512913493
+    },
+    {
+      "mode": "notify",
+      "idle_claims_per_second": 16,
+      "pickup_p50_ms": 1.9575,
+      "pickup_p95_ms": 2.5523499999999997,
+      "pickup_p99_ms": 3.3343599999999975,
+      "five_stage_workflow_p50_ms": 19.795,
+      "five_stage_workflow_p95_ms": 24.60945,
+      "burst_completions_per_second": 323.06060716064945
+    },
+    {
+      "mode": "notify",
+      "idle_claims_per_second": 16,
+      "pickup_p50_ms": 2.1585,
+      "pickup_p95_ms": 2.8571,
+      "pickup_p99_ms": 3.963299999999997,
+      "five_stage_workflow_p50_ms": 19.2305,
+      "five_stage_workflow_p95_ms": 29.625149999999994,
+      "burst_completions_per_second": 329.2036378863633
+    },
+    {
+      "mode": "polling",
+      "idle_claims_per_second": 64,
+      "pickup_p50_ms": 119.269,
+      "pickup_p95_ms": 229.1488999999999,
+      "pickup_p99_ms": 241.89239999999998,
+      "five_stage_workflow_p50_ms": 120.3525,
+      "five_stage_workflow_p95_ms": 236.7844,
+      "burst_completions_per_second": 485.36319145119796
+    },
+    {
+      "mode": "polling",
+      "idle_claims_per_second": 64,
+      "pickup_p50_ms": 119.73400000000001,
+      "pickup_p95_ms": 231.71984999999995,
+      "pickup_p99_ms": 240.61621,
+      "five_stage_workflow_p50_ms": 86.05199999999999,
+      "five_stage_workflow_p95_ms": 218.94769999999994,
+      "burst_completions_per_second": 434.4852335894134
+    },
+    {
+      "mode": "notify",
+      "idle_claims_per_second": 16,
+      "pickup_p50_ms": 1.9605000000000001,
+      "pickup_p95_ms": 2.555999999999999,
+      "pickup_p99_ms": 4.049159999999995,
+      "five_stage_workflow_p50_ms": 20.188499999999998,
+      "five_stage_workflow_p95_ms": 31.013349999999996,
+      "burst_completions_per_second": 528.2357561608021
+    }
+  ],
+  "settings": {
+    "burst_jobs": 4000,
+    "pace_ms": 50,
+    "paced_jobs": 400,
+    "poll_ms": 250,
+    "repeats": 5,
+    "slots": 4,
+    "workers": 4,
+    "workflows": 60
+  }
+}

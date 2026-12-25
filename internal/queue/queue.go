@@ -213,7 +213,7 @@ func (q *Queue) Claim(ctx context.Context, worker string, limit int, lease time.
  WHERE r.state='running' AND p.max_concurrent>0 GROUP BY r.application_id,p.max_concurrent HAVING count(*)>=p.max_concurrent)
  AND (j.predecessor_id IS NULL OR (SELECT parent.state='succeeded' FROM jobs parent
        WHERE parent.id=j.predecessor_id AND parent.application_id=j.application_id))
- AND `+routeFilter+` AND state='queued' AND available_at<=statement_timestamp() AND attempt_count<max_attempts
+ AND j.unmet=0 AND `+routeFilter+` AND state='queued' AND available_at<=statement_timestamp() AND attempt_count<max_attempts
  ORDER BY priority DESC,available_at,j.id LIMIT $1 FOR UPDATE OF j SKIP LOCKED
  ), claimed AS (
  UPDATE jobs j SET state='running',attempt_count=attempt_count+1,lease_owner=$2,lock_token=gen_random_uuid(),

@@ -71,7 +71,8 @@ func (s server) retention(w http.ResponseWriter, r *http.Request) {
  coalesce(sum(pg_column_size(payload)) FILTER(WHERE state='succeeded' AND updated_at<cutoff AND NOT active),0) AS estimated_bytes,
  count(*) FILTER(WHERE active) AS active_parents
  FROM jobs j CROSS JOIN bounds LEFT JOIN
- (SELECT DISTINCT predecessor_id,true AS linked FROM jobs WHERE predecessor_id IS NOT NULL AND state IN ('queued','running')) c ON c.predecessor_id=j.id
+ (SELECT predecessor_id,true AS linked FROM jobs WHERE predecessor_id IS NOT NULL AND state IN ('queued','running')
+ UNION SELECT e.parent_id,true FROM workflow_edges e JOIN jobs k ON k.id=e.child_id WHERE k.state IN ('queued','running')) c ON c.predecessor_id=j.id
  CROSS JOIN LATERAL (SELECT coalesce(c.linked,false) AS active) flags GROUP BY state
  )
  SELECT jsonb_build_object('days',$1::integer,'as_of',now(),'database_bytes',pg_database_size(current_database()),

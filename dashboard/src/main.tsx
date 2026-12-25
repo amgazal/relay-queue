@@ -3,6 +3,7 @@ import type { RecoveryPage } from '../../packages/relay-sdk/index';
 import React, { useEffect, useState, FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
+import { Workflows } from './Workflows';
 import { DependencyPanel } from './Dependencies';
 import type { AuditEvent, Overview, Job, Attempt, Schedule, JobStatus } from '../../packages/relay-sdk/index';
 type Detail = Job & {
@@ -119,8 +120,9 @@ function Console({
   operator: boolean;
   exit: () => void;
 }) {
-  const views = operator ? ['Applications', 'Workers', 'Audit','Retention'] : ['Overview', 'Jobs', 'Schedules', 'Queues', 'Audit', 'API reference','Recovery'];
+  const views = operator ? ['Applications', 'Workers', 'Audit','Retention'] : ['Overview', 'Jobs', 'Workflows', 'Schedules', 'Queues', 'Audit', 'API reference','Recovery'];
   const [search, find] = useState('');
+  const [flow, openFlow] = useState('');
   const [view, go] = useState(views[0]),
     [range, setRange] = useState('1h'),
     [tick, update] = useState(0);
@@ -171,6 +173,7 @@ function Console({
   };
   function navigate(v: string, query = '') {
     setHeld(undefined); setPreview(undefined);
+    openFlow('');
     go(v);
     filter(query);
     paginate(['']);
@@ -223,7 +226,7 @@ function Console({
           } else if (schedules && filters.startsWith('id=')) {
             const schedule = await api<Schedule>(base+'schedules/'+filters.slice(3));
             if (live) show({schedules:[schedule],next_cursor:null});
-          } else if (view !== 'Queues') {
+          } else if (view !== 'Queues' && view !== 'Workflows') {
             const params = new URLSearchParams(filters);
             params.set('limit', view === 'Overview' ? '5' : '10');
             if (cursor) params.set('cursor', cursor);
@@ -340,7 +343,7 @@ function Console({
       {logo}
       <small>{operator ? 'Operations' : 'Workspace'}</small>
       <nav>{views.map((v, i) => <button key={v} aria-current={v === view ? 'page' : undefined} onClick={() => navigate(v)}>
-          <span aria-hidden>{(operator ? ['▥', '◉', '≡','◷'] : ['⊞', '☷', '◷', '≋', '≡', '⌘','↻'])[i]}</span>
+          <span aria-hidden>{(operator ? ['▥', '◉', '≡','◷'] : ['⊞', '☷', '⋔', '◷', '≋', '≡', '⌘','↻'])[i]}</span>
           {v}
         </button>)}</nav>
       <footer>
@@ -368,7 +371,7 @@ function Console({
             <h1>{job ? 'Job details' : view}</h1>
             <p>{operator ? 'Read-only fleet snapshot' : view==='Recovery' ? 'Dependency waiting and intervention' : info ? 'Updated ' + stamp(info.as_of) + ' UTC · ' + (info.limit || 'Unlimited') + ' submissions/min' : 'Application access'}</p>
           </div>
-          {connected && !operator && !job && view !== 'Recovery' && view !== 'Audit' && view !== 'API reference' && <button className="primary" onClick={() => open(schedules ? 'schedule' : 'job')}>＋ {schedules ? 'New schedule' : 'Submit job'}</button>}
+          {connected && !operator && !job && view !== 'Recovery' && view !== 'Workflows' && view !== 'Audit' && view !== 'API reference' && <button className="primary" onClick={() => open(schedules ? 'schedule' : 'job')}>＋ {schedules ? 'New schedule' : 'Submit job'}</button>}
         </div>
         {error && <div role="alert">{error} {info || fleet ? 'Displayed data may be stale.' : ''}</div>}
         {notice && <p role="status">{notice}</p>}
@@ -460,6 +463,13 @@ function Console({
             {table}
           </section>
         </>}
+        {view === 'Workflows' && !job && <Workflows refresh={tick} id={flow} open={openFlow} call={api} select={async id => {
+          try {
+            const next = await api<Detail>(base + 'jobs/' + id);
+            navigate('Jobs');
+            inspect(next);
+          } catch (e) { warn((e as Error).message); }
+        }}/>}
         {view === 'Queues' && info && <section>
           <h2>Routes · first 50 by depth</h2>
           {info.queues.map(q => <p key={q.name}>
@@ -505,11 +515,12 @@ function Console({
             <p>Application {info?.name} · {history?.application_id}</p>
             <p>Route {job.queue} · priority {job.priority} · {job.attempt_count} of {job.max_attempts} attempts · equal jitter from a {job.retry_initial_seconds}s base to a {job.retry_max_seconds}s cap</p>
             <p>Scheduled time · {stamp(job.scheduled_at)} UTC　Lease expires · {stamp(job.lease_expires_at)}</p>
+            {job.workflow_id && <p>Workflow job <strong>{job.workflow_key}</strong>　<button className="link" onClick={() => { const id = job.workflow_id!; navigate('Workflows'); openFlow(id); }}>Open workflow</button></p>}
             {job.schedule_id && <p>Schedule {job.schedule_id} · occurrence {stamp(job.occurrence_at)} UTC</p>}
             <p>Sanitized payload · other values withheld</p>
             <pre>{JSON.stringify(history?.payload, null, 2)}</pre>
           </section>
-          <DependencyPanel key={job.id} id={job.id} read={api} refresh={tick} select={async id=>{
+          {!job.workflow_id && <DependencyPanel key={job.id} id={job.id} read={api} refresh={tick} select={async id=>{
             try {
               const next=await api<Detail>(base+'jobs/'+id);
               show(undefined);
@@ -517,7 +528,7 @@ function Console({
               inspect(next);
               say('');
             } catch { warn('Could not open related job.'); }
-          }}/>
+          }}/>}
           <section>
             <h2>{job.type === 'webhook.deliver' ? 'Webhook delivery' : 'Execution'} timeline · UTC</h2>
             <ol>

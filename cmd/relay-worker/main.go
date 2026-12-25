@@ -24,7 +24,7 @@ import (
 )
 
 func config() (worker.Config, error) {
-	c := worker.Config{ID: os.Getenv("RELAY_WORKER_ID"), Concurrency: 4, Lease: 30 * time.Second, Poll: 250 * time.Millisecond, Reap: 5 * time.Second, Timeout: time.Minute, Grace: 20 * time.Second}
+	c := worker.Config{ID: os.Getenv("RELAY_WORKER_ID"), Concurrency: 4, Lease: 30 * time.Second, Poll: 250 * time.Millisecond, Reap: 5 * time.Second, Timeout: time.Minute, Grace: 20 * time.Second, Notify: true}
 	if c.ID == "" {
 		c.ID = rand.Text()
 	}
@@ -43,6 +43,13 @@ func config() (worker.Config, error) {
 			}
 			*target = d
 		}
+	}
+	if v, ok := os.LookupEnv("RELAY_NOTIFY"); ok {
+		on, err := strconv.ParseBool(v)
+		if err != nil {
+			return c, errors.New("RELAY_NOTIFY must be true or false")
+		}
+		c.Notify = on
 	}
 	return c, nil
 }

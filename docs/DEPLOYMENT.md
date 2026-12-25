@@ -22,7 +22,7 @@ docker compose ps -a
 curl -fsS http://127.0.0.1:8080/readyz
 ```
 
-Compose waits for PostgreSQL's healthcheck. The one-shot `migrate` service runs `psql` with error-stop against the read-only migrations directory. Relative SQL includes work from `/migrations/apply.psql`. The script takes a transaction-level PostgreSQL advisory lock and records versions 001–006 alongside their schema changes. Concurrent migration commands serialize. A failed migration rolls back and blocks application startup. Exit code zero from the migrator is expected.
+Compose waits for PostgreSQL's healthcheck. The one-shot `migrate` service runs `psql` with error-stop against the read-only migrations directory. Relative SQL includes work from `/migrations/apply.psql`. The script takes a transaction-level PostgreSQL advisory lock and records versions 001–010 alongside their schema changes. Concurrent migration commands serialize. A failed migration rolls back and blocks application startup. Exit code zero from the migrator is expected.
 
 API and worker each run a Go executable directly as PID 1. The API's container healthcheck calls its database-backed readiness endpoint using the binary's `ready` subcommand. The public `/healthz` checks liveness. Both processes check for a writable database session with the expected migration history and core relations on startup. The worker exposes /healthz and /readyz on its optional metrics listener, then claims jobs and reaps expired attempts. Worker process status, metrics and job progress provide ongoing worker diagnostics.
 
@@ -35,6 +35,7 @@ API and worker each run a Go executable directly as PID 1. The API's container h
 | RELAY_API_KEY | Optional bearer credential for the migrated legacy application. New clients use database-issued keys. Migrations and worker operations can run independently of the API key. |
 | Database connection | Inside Compose the applications use postgres://db and PGUSER, PGDATABASE and PGPASSWORD. Host tools use the loopback host port. |
 | RELAY_MAX_ACTIVE_JOBS, RELAY_SCHEDULER_INTERVAL | API admission and scheduler settings; defaults 0 (unlimited) and 1s. |
+| RELAY_NOTIFY | Defaults to true. A worker holds one extra database connection to listen for new work. Set it to false when connecting through a transaction pooler, which cannot carry LISTEN; workers then poll at RELAY_POLL_INTERVAL. |
 | RELAY_CONCURRENCY, RELAY_LEASE, RELAY_POLL_INTERVAL, RELAY_REAP_INTERVAL, RELAY_HANDLER_TIMEOUT | Per-worker execution settings; defaults 4, 30s, 250ms, 5s and 1m. Workers generate their own identity. |
 | RELAY_API_METRICS_ADDR, RELAY_WORKER_METRICS_ADDR | API defaults to container loopback port 9091. Worker metrics default to disabled. Neither port is published. |
 | RELAY_WEBHOOK_DESTINATIONS, RELAY_DEMO_SIGNING_SECRET, RELAY_DEMO_FAIL_FIRST | Destination map, receiver key and optional first-request failure. See the demo below. |

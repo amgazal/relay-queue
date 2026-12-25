@@ -18,6 +18,8 @@ type Metrics struct {
 	Registry                                                                              *prometheus.Registry
 	Exhausted                                                                             prometheus.Counter
 	Submitted, Conflicts, Attempts, Completed, Failed, RenewFailures, Recovered, Timeouts prometheus.Counter
+	Wakeups                                                                               prometheus.Counter
+	Listening                                                                             prometheus.Gauge
 	Dispatched, DispatchFailures, Skipped                                                 prometheus.Counter
 	Retries, Requests                                                                     *prometheus.CounterVec
 	ClaimTime, HandlerTime, DispatchTime                                                  prometheus.Histogram
@@ -55,6 +57,8 @@ func New(pool *pgxpool.Pool) *Metrics {
 		Failed:            counter("failed_attempts_total", "Attempts finalized as failed."),
 		RenewFailures:     counter("lease_renewal_failures_total", "Unsuccessful lease confirmations and renewals."),
 		Recovered:         counter("expired_attempts_recovered_total", "Expired attempts closed by the reaper."),
+		Wakeups:           counter("wakeups_total", "Notifications received for this worker's routes."),
+		Listening:         prometheus.NewGauge(prometheus.GaugeOpts{Name: "relay_listening", Help: "Whether the notification connection is up (1) or the worker is only polling (0)."}),
 		Timeouts:          counter("worker_timeouts_total", "Handler deadlines reached."),
 		Dispatched:        counter("scheduler_occurrences_dispatched_total", "New scheduled jobs committed."),
 		DispatchFailures:  counter("scheduler_dispatch_failures_total", "Unsuccessful scheduler operations excluding shutdown cancellation."),
@@ -67,7 +71,7 @@ func New(pool *pgxpool.Pool) *Metrics {
 		RequestTime:       prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "relay_http_request_duration_seconds", Help: "HTTP request service time."}, []string{"route"}),
 		Retries:           prometheus.NewCounterVec(prometheus.CounterOpts{Name: "relay_retries_total", Help: "Committed transitions that return jobs to the queue."}, []string{"reason"}),
 	}
-	r.MustRegister(m.WebhookResults, m.Active, m.Requests, m.RequestTime, m.Retries)
+	r.MustRegister(m.WebhookResults, m.Listening, m.Active, m.Requests, m.RequestTime, m.Retries)
 	if pool != nil {
 		r.MustRegister(&snapshot{pool})
 		m.ObservePool(pool)
@@ -111,7 +115,7 @@ func (s *snapshot) Collect(ch chan<- prometheus.Metric) {
 	err := s.pool.QueryRow(ctx, `SELECT count(*) FILTER(WHERE state='queued'),count(*) FILTER(WHERE state='running'),count(*) FILTER(WHERE state='succeeded'),count(*) FILTER(WHERE state='dead'),count(*) FILTER(WHERE state='cancelled'),
  (SELECT coalesce(extract(epoch FROM now()-min(greatest(j.available_at,p.completed_at))),0)
  FROM jobs j LEFT JOIN jobs p ON j.predecessor_id=p.id WHERE j.state='queued' AND j.available_at<=now()
- AND (j.predecessor_id IS NULL OR p.state='succeeded'))::float8, pg_database_size(current_database()) FROM jobs`).Scan(&counts[0], &counts[1], &counts[2], &counts[3], &counts[4], &age, &size)
+ AND j.unmet=0 AND (j.predecessor_id IS NULL OR p.state='succeeded'))::float8, pg_database_size(current_database()) FROM jobs`).Scan(&counts[0], &counts[1], &counts[2], &counts[3], &counts[4], &age, &size)
 	if err == nil {
 		var held, failed, cancelled, seconds, actions float64
 		err = s.pool.QueryRow(ctx, `SELECT count(*),count(DISTINCT p.id) FILTER(WHERE p.state='dead'),

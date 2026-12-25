@@ -54,6 +54,23 @@ sequenceDiagram
 
 The handler runs outside a database transaction. A lost or uncertain renewal cancels its context. A handler that ignores cancellation may continue performing external work. The database still fences stale finalization.
 
+## Waking idle workers
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant DB as PostgreSQL
+    participant W as Worker
+    W->>DB: LISTEN relay_ready
+    Note over W: One slot polls, the others sleep
+    C->>DB: Submit job
+    DB-->>W: Notify after commit
+    W->>DB: Claim
+    Note over W: A full claim wakes the next slot
+```
+
+See [Workflows](WORKFLOWS.md) for how a finished job releases the ones after it.
+
 ## Recovery after a crash
 
 ```mermaid

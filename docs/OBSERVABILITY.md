@@ -43,6 +43,8 @@ A **counter** accumulates events until its process restarts. Apply rate() per ta
 | Series (prefix relay_) | Measurement |
 | --- | --- |
 | jobs_submitted_total, submission_conflicts_total | Newly committed jobs, including scheduled jobs, and conflicting idempotency-key submissions |
+| wakeups_total | Notifications that woke a waiting slot |
+| listening | 1 while the worker is subscribed to new work, 0 while it is polling instead |
 | claim_duration_seconds | Wall time of each claim call, including empty polls and database waits |
 | execution_attempts_total, jobs_completed_total, failed_attempts_total | Dispatches into the handler registry and committed success/failure transitions. A crash or lost lease can leave a started dispatch without a locally recorded finalization. |
 | handler_duration_seconds, active_handlers | Time spent in handler dispatch and number of dispatches still executing |

@@ -24,6 +24,13 @@ function job(value) {
   return value;
 }
 
+function workflow(value) {
+  if (!record(value) || typeof value.id !== "string" || !uuid.test(value.id) || typeof value.name !== "string" ||
+      !["running","succeeded","failed","cancelled"].includes(value.status) || !record(value.counts) ||
+      (value.jobs !== undefined && !Array.isArray(value.jobs))) throw new RelayError("protocol");
+  return value;
+}
+
 function path(id) {
   if (typeof id !== "string" || !uuid.test(id)) throw new RelayError("validation");
   return "/v1/jobs/" + id;
@@ -90,6 +97,17 @@ export class RelayClient {
   }
   audit(filters={}, signal) {
     return this.#request("GET","/v1/audit?"+new URLSearchParams(filters),undefined,signal);
+  }
+  async submitWorkflow(input, signal) { return workflow(await this.#request("POST","/v1/workflows",input,signal)); }
+  async workflow(id, action="get", signal) {
+    if (!["get","cancel","retry"].includes(action)) throw new RelayError("validation");
+    const route = path(id).replace("/jobs/","/workflows/");
+    return workflow(await this.#request(action==="get"?"GET":"POST",route+(action==="get"?"":"/"+action),undefined,signal));
+  }
+  async workflows(filters={}, signal) {
+    const page = await this.#request("GET","/v1/workflows?"+new URLSearchParams(filters),undefined,signal);
+    if (!record(page) || !Array.isArray(page.workflows)) throw new RelayError("protocol");
+    return {workflows:page.workflows.map(workflow),next_cursor:page.next_cursor};
   }
   stats(signal) { return this.#request("GET","/v1/stats",undefined,signal); }
   dependencies(id, cursor, signal) {

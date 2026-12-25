@@ -11,6 +11,7 @@ import (
 	"maps"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/amgazal/relay-queue/internal/queue"
@@ -26,6 +27,9 @@ type Config struct {
 	ID                                string
 	Concurrency                       int
 	Lease, Poll, Reap, Timeout, Grace time.Duration
+	// Notify wakes idle slots from PostgreSQL. One slot still polls for work
+	// that becomes due with time, and every slot polls while disconnected.
+	Notify bool
 }
 
 type Worker struct {
@@ -33,6 +37,10 @@ type Worker struct {
 	cfg      Config
 	handlers Registry
 	log      *slog.Logger
+
+	wake      chan struct{} // one token per slot worth waking
+	scout     chan struct{} // held by the one idle slot that polls
+	listening atomic.Bool
 }
 
 func New(q *queue.Queue, c Config, handlers Registry, log *slog.Logger) (*Worker, error) {
@@ -44,7 +52,8 @@ func New(q *queue.Queue, c Config, handlers Registry, log *slog.Logger) (*Worker
 			return nil, fmt.Errorf("invalid handler registration %q", kind)
 		}
 	}
-	return &Worker{q, c, maps.Clone(handlers), log.With("worker_id", c.ID)}, nil
+	return &Worker{q: q, cfg: c, handlers: maps.Clone(handlers), log: log.With("worker_id", c.ID),
+		wake: make(chan struct{}, c.Concurrency), scout: make(chan struct{}, 1)}, nil
 }
 
 func (w *Worker) Run(ctx context.Context) {
@@ -52,6 +61,9 @@ func (w *Worker) Run(ctx context.Context) {
 	defer stop()
 	var wg sync.WaitGroup
 	wg.Go(func() { w.recoverExpired(ctx) })
+	if w.cfg.Notify {
+		wg.Go(func() { w.listen(ctx) })
+	}
 	for range w.cfg.Concurrency {
 		wg.Go(func() { w.slot(ctx, active) })
 	}
@@ -86,16 +98,74 @@ func (w *Worker) slot(poll, active context.Context) {
 			return
 		}
 		if err == nil && len(claims) > 0 {
+			// More may be ready behind this job. Let one more idle slot look.
+			w.nudge()
 			w.execute(active, claims[0])
 			continue
 		}
 		if err != nil {
 			w.log.Error("claim failed", "error_category", "database")
 		}
-		select {
-		case <-poll.Done():
+		if !w.idle(poll, idleDelay(w.cfg.Poll, time.Since(started))) {
 			return
-		case <-time.After(idleDelay(w.cfg.Poll, time.Since(started))):
+		}
+	}
+}
+
+// Without notifications every idle slot polls. With them a single scout polls
+// at the same interval and the rest sleep until woken. The long timer is a
+// safety net for a connection that has failed silently.
+const idleBackstop = 15 * time.Second
+
+func (w *Worker) idle(ctx context.Context, delay time.Duration) bool {
+	if w.listening.Load() {
+		select {
+		case w.scout <- struct{}{}:
+			defer func() { <-w.scout }()
+		default:
+			delay = max(delay, idleBackstop)
+		}
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+	case <-w.wake:
+	}
+	return true
+}
+
+func (w *Worker) nudge() {
+	if !w.cfg.Notify {
+		return
+	}
+	select {
+	case w.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (w *Worker) listen(ctx context.Context) {
+	for ctx.Err() == nil {
+		err := w.q.Listen(ctx, func() {
+			w.listening.Store(true)
+			w.nudge()
+		})
+		// Sleeping slots must resume polling, so wake them all.
+		if w.listening.Swap(false) {
+			for range w.cfg.Concurrency {
+				w.nudge()
+			}
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		w.log.Warn("notifications unavailable; polling", "error_category", "database", "connected", err == nil)
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Second):
 		}
 	}
 }

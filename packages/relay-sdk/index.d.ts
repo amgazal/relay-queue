@@ -6,6 +6,7 @@ export interface Submission {
   retry_initial_seconds?:number; retry_max_seconds?:number; max_attempts?:number; idempotency_key?:string;
 }
 export interface Job {
+  workflow_id?:string; workflow_key?:string; waiting_on?:number;
   predecessor_id?:string;
   id:string; type:string; queue:string; status:JobStatus; priority:number; attempt_count:number;
   max_attempts:number; scheduled_at:string; retry_initial_seconds?:number; retry_max_seconds?:number; schedule_id?:string; occurrence_at?:string; lease_expires_at?:string; created_at?:string; completed_at?:string; last_error?:string;
@@ -22,6 +23,9 @@ export class RelayClient {
   get(id:string,signal?:AbortSignal):Promise<Job>;
   cancel(id:string,signal?:AbortSignal):Promise<Job>;
   retry(id:string,signal?:AbortSignal):Promise<Job>;
+  submitWorkflow(input:WorkflowSubmission,signal?:AbortSignal):Promise<Workflow>;
+  workflow(id:string,action?:"get"|"cancel"|"retry",signal?:AbortSignal):Promise<Workflow>;
+  workflows(filters?:{limit?:number;cursor?:string},signal?:AbortSignal):Promise<WorkflowPage>;
   overview(range?:"1h"|"24h"|"7d",signal?:AbortSignal):Promise<Overview>;
   recovery(filters?:{reason?:HoldReason;blocker?:string;after?:string},signal?:AbortSignal):Promise<RecoveryPage>;
   audit(filters?:{action?:string;resource_id?:string;before?:string;from?:string;to?:string},signal?:AbortSignal):Promise<{events:AuditEvent[];next_cursor:string|null}>;
@@ -59,6 +63,21 @@ export interface DependencyNode {
 export interface Dependencies {
   as_of:string; lineage:DependencyNode[]; children:DependencyNode[]; next_cursor:string|null;
 }
+
+/** Jobs start once every job named in `after` has succeeded. */
+export interface WorkflowSubmission {
+  name:string; idempotency_key?:string;
+  jobs:(Omit<Submission,"predecessor_id"|"idempotency_key"> & {key:string; after?:string[]})[];
+}
+export interface WorkflowJob {
+  id:string; key:string; after:string[]; type:string; queue:string; status:JobStatus; waiting_on:number;
+  attempt_count:number; max_attempts:number; scheduled_at:string; started_at:string|null; completed_at:string|null;
+}
+export interface Workflow {
+  id:string; name:string; status:"running"|"succeeded"|"failed"|"cancelled"; created_at:string; completed_at:string|null;
+  counts:Record<JobStatus,number>; critical_path?:string[]; jobs?:WorkflowJob[];
+}
+export interface WorkflowPage {workflows:Workflow[]; next_cursor:string|null}
 
 export type HoldReason="dead"|"cancelled"|"waiting";
 export interface RecoveryPage {

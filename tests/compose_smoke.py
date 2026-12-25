@@ -63,7 +63,7 @@ def run(work):
         compose("up", "-d", "--wait")
         base = url()
         assert api("/readyz")["status"] == "ready"
-        assert sql("select array_agg(version order by version) from schema_migrations") == "{1,2,3,4,5,6,7,8,9}"
+        assert sql("select array_agg(version order by version) from schema_migrations") == "{1,2,3,4,5,6,7,8,9,10}"
         state(submit("demo.sleep", {}), "succeeded")
         failed = submit("demo.fail", {}, 2)
         state(failed, "dead")

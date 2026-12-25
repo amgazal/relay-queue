@@ -54,3 +54,29 @@ test("wire contract, errors, aborts and explicit replays",async()=>{
     await assert.rejects(client.get(id,AbortSignal.abort()),{kind:"cancelled"});
   } finally {server.closeAllConnections(); await new Promise(resolve=>server.close(resolve));}
 });
+
+test("workflow contract",async()=>{
+  const id="00000000-0000-4000-8000-000000000001";
+  const flow={id,name:"nightly",status:"running",created_at:new Date().toISOString(),completed_at:null,counts:{queued:2},jobs:[]};
+  let reply=flow;
+  const seen=[];
+  const server=createServer(async(req,res)=>{
+    let body=""; for await(const chunk of req) body+=chunk;
+    seen.push([req.method,req.url,body]);
+    res.writeHead(200).end(JSON.stringify(reply));
+  });
+  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+  const client=new RelayClient({baseUrl:"http://127.0.0.1:"+server.address().port,apiKey:"private-fixture"});
+  try {
+    const input={name:"nightly",jobs:[{key:"a",type:"demo.noop",payload:{}},{key:"b",type:"demo.noop",payload:{},after:["a"]}]};
+    assert.equal((await client.submitWorkflow(input)).id,id);
+    await client.workflow(id); await client.workflow(id,"cancel"); await client.workflow(id,"retry");
+    assert.deepEqual(seen,[["POST","/v1/workflows",JSON.stringify(input)],["GET","/v1/workflows/"+id,""],
+      ["POST","/v1/workflows/"+id+"/cancel",""],["POST","/v1/workflows/"+id+"/retry",""]]);
+    reply={workflows:[flow],next_cursor:null};
+    assert.equal((await client.workflows({limit:1})).workflows.length,1);
+    reply={...flow,status:"unknown"};
+    await assert.rejects(client.workflow(id),e=>e instanceof RelayError&&e.kind==="protocol");
+    await assert.rejects(client.workflow(id,"delete"),e=>e.kind==="validation");
+  } finally { server.close(); }
+});
