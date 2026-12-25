@@ -1,0 +1,77 @@
+{
+  "name": "Weekly sales report",
+  "jobs": [
+    {
+      "key": "extract-orders",
+      "type": "demo.wait",
+      "payload": {
+        "duration": "700ms"
+      }
+    },
+    {
+      "key": "extract-refunds",
+      "type": "demo.wait",
+      "payload": {
+        "duration": "400ms"
+      }
+    },
+    {
+      "key": "clean",
+      "type": "demo.wait",
+      "payload": {
+        "duration": "500ms"
+      },
+      "after": [
+        "extract-orders",
+        "extract-refunds"
+      ]
+    },
+    {
+      "key": "totals",
+      "type": "demo.wait",
+      "payload": {
+        "duration": "900ms"
+      },
+      "after": [
+        "clean"
+      ]
+    },
+    {
+      "key": "charts",
+      "type": "demo.wait",
+      "payload": {
+        "duration": "1500ms"
+      },
+      "after": [
+        "clean"
+      ]
+    },
+    {
+      "key": "assemble",
+      "type": "demo.wait",
+      "payload": {
+        "duration": "300ms"
+      },
+      "after": [
+        "totals",
+        "charts"
+      ]
+    },
+    {
+      "key": "email",
+      "type": "demo.noop",
+      "payload": {},
+      "after": [
+        "assemble"
+      ]
+    },
+    {
+      "key": "archive",
+      "type": "demo.noop",
+      "payload": {},
+      "after": [
+        "assemble"
+      ]
+    }
+  ]
+}

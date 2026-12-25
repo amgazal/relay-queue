@@ -24,7 +24,7 @@ func (s server) dependencies(w http.ResponseWriter, r *http.Request) {
  SELECT j.id,j.predecessor_id,j.kind AS type,j.state AS status,j.dependency_depth AS depth,
  j.attempt_count,j.available_at AS scheduled_at,j.completed_at,
  CASE WHEN j.state<>'queued' THEN j.state
- WHEN j.predecessor_id IS NOT NULL AND p.state<>'succeeded' THEN 'dependency'
+ WHEN j.unmet>0 OR j.predecessor_id IS NOT NULL AND p.state<>'succeeded' THEN 'dependency'
  WHEN j.available_at>now() THEN 'scheduled'
  WHEN j.priority>a.max_priority OR (cardinality(a.allowed_queues)>0 AND NOT j.queue_name=ANY(a.allowed_queues)) THEN 'restricted'
  WHEN a.max_concurrent>0 AND (SELECT count(*) FROM jobs r WHERE r.application_id=$2 AND r.state='running')>=a.max_concurrent THEN 'capacity'

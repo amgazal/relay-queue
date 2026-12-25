@@ -126,6 +126,11 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 	handle("GET /v1/jobs/{id}", s.job)
 	handle("POST /v1/jobs/{id}/cancel", s.job)
 	handle("POST /v1/jobs/{id}/retry", s.job)
+	handle("POST /v1/workflows", s.submitWorkflow)
+	handle("GET /v1/workflows", s.listWorkflows)
+	handle("GET /v1/workflows/{id}", s.workflow)
+	handle("POST /v1/workflows/{id}/cancel", s.workflow)
+	handle("POST /v1/workflows/{id}/retry", s.workflow)
 	handle("GET /v1/stats", func(w http.ResponseWriter, r *http.Request) {
 		v, e := s.q.Stats(r.Context())
 		if e != nil {
@@ -239,16 +244,26 @@ func (s server) allowedKind(ctx context.Context, kind string) bool {
 	}
 	return false
 }
+func defaults() submission {
+	return submission{Initial: 1, Ceiling: 300, Max: 5, Queue: "default"}
+}
+
+// common lists the fields shared by single jobs and workflow jobs.
+func (s *submission) common() map[string]any {
+	return map[string]any{"queue": &s.Queue, "type": &s.Type, "payload": &s.Payload, "priority": &s.Priority, "retry_initial_seconds": &s.Initial, "retry_max_seconds": &s.Ceiling, "max_attempts": &s.Max, "delay_seconds": &s.Delay}
+}
+func (s *submission) valid() bool {
+	return s.Initial >= 1 && s.Ceiling >= s.Initial && s.Ceiling <= 3600 && queue.ValidRoute(s.Queue) && strings.TrimSpace(s.Type) != "" && len(s.Type) <= 128 && len(s.Payload) > 0 && s.Priority >= -1000 && s.Priority <= 1000 && s.Max >= 1 && s.Max <= 1000 && s.Delay >= 0 && s.Delay <= 31536000
+}
+func validKey(key *string) bool {
+	return key == nil || (strings.TrimSpace(*key) != "" && len(*key) <= 256)
+}
 func decode(data []byte) (submission, bool) {
-	var s submission
-	s.Initial, s.Ceiling = 1, 300
-	s.Max = 5
-	s.Queue = "default"
-	fields := map[string]any{"predecessor_id": &s.Predecessor, "queue": &s.Queue, "type": &s.Type, "payload": &s.Payload, "priority": &s.Priority, "retry_initial_seconds": &s.Initial, "retry_max_seconds": &s.Ceiling, "max_attempts": &s.Max, "delay_seconds": &s.Delay, "idempotency_key": &s.Key}
-	if !decodeFields(data, fields) {
-		return s, false
-	}
-	return s, s.Initial >= 1 && s.Ceiling >= s.Initial && s.Ceiling <= 3600 && queue.ValidRoute(s.Queue) && strings.TrimSpace(s.Type) != "" && len(s.Type) <= 128 && len(s.Payload) > 0 && s.Priority >= -1000 && s.Priority <= 1000 && s.Max >= 1 && s.Max <= 1000 && s.Delay >= 0 && s.Delay <= 31536000 && (s.Key == nil || (strings.TrimSpace(*s.Key) != "" && len(*s.Key) <= 256))
+	s := defaults()
+	fields := s.common()
+	fields["predecessor_id"], fields["idempotency_key"] = &s.Predecessor, &s.Key
+	ok := decodeFields(data, fields) && s.valid() && validKey(s.Key)
+	return s, ok
 }
 func decodeFields(data []byte, fields map[string]any) bool {
 	d := json.NewDecoder(bytes.NewReader(data))

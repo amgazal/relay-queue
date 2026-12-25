@@ -81,7 +81,7 @@ The local deployment has one database, separately issued application credentials
 
 ## Execution policy
 
-Back up and test restoration, drain workers and stop API processes before applying 008 and 009. Budget for blocking index builds. Reapply runtime and operator grants, keep the schema trusted and verify migrations 1–9. Start matching binaries and check reporting workers, submitted canaries, attempt history and audit visibility. Rollback requires a coordinated database restore. Keep API and worker logins separate from the migration owner and operator.
+Back up and test restoration, drain workers and stop API processes before applying 008, 009 and 010. Budget for blocking index builds. Reapply runtime and operator grants, keep the schema trusted and verify migrations 1–10. Start matching binaries and check reporting workers, submitted canaries, attempt history and audit visibility. Rollback requires a coordinated database restore. Keep API and worker logins separate from the migration owner and operator.
 
 With an operator database connection and the administrative binary, patch only the required fields.
 

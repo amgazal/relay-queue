@@ -14,6 +14,9 @@
   const help = `Relay developer CLI • Node 22+
   ./relay dependencies ID [--cursor UUID]    Show ancestry and direct children
   ./relay submit TYPE [--after JOB_UUID] [--delay SECONDS] [--attempts N] [--key IDEMPOTENCY_KEY]
+  ./relay workflow submit FILE [--key IDEMPOTENCY_KEY]    Submit linked jobs in one request (- for stdin)
+  ./relay workflow get|cancel|retry ID
+  ./relay workflows [--cursor TOKEN] [--limit N]
   ./relay get|attempts|cancel|retry ID
   ./relay list [--status STATE] [--type TYPE] [--limit N] [--cursor TOKEN]
   ./relay schedule NAME 'UTC CRON' TYPE
@@ -54,6 +57,8 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
     const counts = {
       submit: 1, dependencies: 1,
       schedule: 3,
+      workflow: 2,
+      workflows: 0,
       recovery: 0, stats: 0, overview: 0, audit: 0,
       list: 0,
       schedules: 0,
@@ -65,13 +70,15 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
       resume: 1
     };
     if (counts[cmd] !== args.length) throw Error();
-    if (["cancel", "retry", "pause", "resume"].includes(cmd) && !v.yes) throw Error();
+    if ((["cancel", "retry", "pause", "resume"].includes(cmd) || cmd === "workflow" && ["cancel", "retry"].includes(args[0])) && !v.yes) throw Error();
     const allowed = {
       recovery: ["reason","blocker","cursor"], overview: ["range"], audit: ["action","resource_id","from","to","before"],
       dependencies: ["cursor"], submit: ["after","priority","delay", "attempts", "key", "payload", "queue"],
       schedule: ["payload", "queue"],
       list: ["limit", "cursor", "type", "status"],
       schedules: ["cursor", "limit"],
+      workflows: ["cursor", "limit"],
+      workflow: ["key"],
       attempts: ["before"]
     }[cmd] || [];
     if (Object.keys(v).some(k => !["yes", "json"].includes(k) && !allowed.includes(k))) throw Error();
@@ -108,6 +115,14 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
           queue: v.queue
         });
         break;
+      case "workflow": {
+        const [action, target] = args;
+        if (action === "submit") {
+          const input = JSON.parse(readFileSync(target === "-" ? 0 : target, "utf8"));
+          data = await client.submitWorkflow(v.key ? {...input, idempotency_key: v.key} : input);
+        } else data = await client.workflow(target, action);
+        break;
+      }
       case "pause":
       case "resume":
         data = await client.schedule(id, cmd);
@@ -127,6 +142,7 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
       case "audit":
       case "list":
       case "schedules":
+      case "workflows":
         data = await client[cmd](filters);
         break;
       case "stats":
@@ -136,8 +152,14 @@ Cancel, retry, pause and resume require --yes. Retry extends a dead job by one a
         data = await client[cmd](id);
     }
     if (v.json) return console.log(JSON.stringify(data));
-    const rows = cmd === "dependencies" ? [...data.lineage,...data.children] : cmd === "overview" ? [data] : data.events || data.jobs || data.schedules || data.attempts || [data.counts || data];
-    console.table(rows.map(({
+    if (cmd === "workflow") console.log(`${data.name}: ${data.status} (${data.id})`);
+    const rows = cmd === "workflow" ? data.jobs : cmd === "workflows" ? data.workflows : cmd === "dependencies" ? [...data.lineage,...data.children] : cmd === "overview" ? [data] : data.events || data.jobs || data.schedules || data.attempts || [data.counts || data];
+    if (cmd === "workflow" || cmd === "workflows") {
+      const seconds = (from, to) => from && to ? ((Date.parse(to) - Date.parse(from)) / 1000).toFixed(1) + " s" : "";
+      console.table(cmd === "workflow"
+        ? rows.map(j => ({job: j.key, status: j.waiting_on ? "waiting on " + j.waiting_on : j.status, took: seconds(j.started_at, j.completed_at), after: j.after.join(", "), id: j.id}))
+        : rows.map(w => ({name: w.name, status: w.status, done: `${w.counts.succeeded}/${Object.values(w.counts).reduce((a, b) => a + b, 0)}`, took: seconds(w.created_at, w.completed_at), id: w.id})));
+    } else console.table(rows.map(({
       payload,
       last_error,
       ...row

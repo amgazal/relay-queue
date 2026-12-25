@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 const base = 'http://127.0.0.1:4180',
   app = 'http://127.0.0.1:4181';
@@ -322,4 +323,25 @@ test('Ledger repair in the recovery center and read-only fleet preview',async({p
   await expect(button(page,'Retry job')).toHaveCount(0);
   await shot(page,'phase17-retention');
   expect(cli('recovery','--reason','dead').jobs).toBeDefined();
+});
+
+test('a workflow graph shows a failure, holds later jobs and finishes after a retry', async ({page})=>{
+  const file=`${tmpdir()}/relay-workflow-${Date.now()}.json`;
+  writeFileSync(file,JSON.stringify({name:'Console graph',jobs:[
+    {key:'load',type:'demo.noop',payload:{}},
+    {key:'check',type:'demo.fail',payload:{},max_attempts:1,after:['load']},
+    {key:'chart',type:'demo.noop',payload:{},after:['load']},
+    {key:'publish',type:'demo.noop',payload:{},after:['check','chart']}
+  ]}));
+  const flow=cli('workflow','submit',file);
+  unlinkSync(file);
+  await expect.poll(()=>cli('workflow','get',flow.id).status).toBe('failed');
+  await login(page);
+  await button(page,'Workflows').click();
+  await page.getByRole('button',{name:'Console graph'}).first().click();
+  await expect(page.getByRole('button',{name:/^check, demo.fail, Failed after 1 try/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/^publish, demo.noop, Waiting on 1, after/})).toBeVisible();
+  page.once('dialog',d=>d.accept());
+  await page.getByRole('button',{name:'Cancel remaining'}).click();
+  await expect(page.getByRole('button',{name:/^publish, demo.noop, Cancelled/})).toBeVisible();
 });

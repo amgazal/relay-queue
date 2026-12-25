@@ -100,7 +100,7 @@ backend="$(mktemp -d)/backend"
 sh tests/relay/start-local.sh "$backend"
 node_modules/.bin/supabase db lint --local --level warning --workdir "$backend"
 node_modules/.bin/supabase test db --workdir "$backend"
-python3 tests/relay/pilot.py /Users/amgazal/relay-queue "$backend"
+python3 tests/relay/pilot.py /path/to/relay-queue "$backend"
 node_modules/.bin/supabase stop --workdir "$backend"
 ```
 

@@ -42,4 +42,10 @@ BEGIN
  IF EXISTS (SELECT FROM jobs WHERE predecessor_id IS NOT NULL OR dependency_depth<>0)
  THEN RAISE EXCEPTION 'unexpected dependency'; END IF;
 END $$;
+\ir ../migrations/010_workflows.sql
+DO $$
+BEGIN
+ IF EXISTS (SELECT FROM jobs WHERE workflow_id IS NOT NULL OR unmet<>0) OR EXISTS (SELECT FROM workflows)
+ THEN RAISE EXCEPTION 'unexpected workflow'; END IF;
+END $$;
 ROLLBACK;

@@ -56,7 +56,7 @@ Send an empty body. Both return the updated job detail on success (200), 404 for
 
 `GET /v1/stats` returns application-scoped counts for all five states, queue_depth (all queued jobs including delayed jobs), running and dead counts, oldest_queued_age_seconds (since creation, null if empty), and completions_last_60s (successful completions during the trailing minute). All metrics come from a single database snapshot.
 
-`GET /healthz` returns 200 with `{"status":"alive"}`. `GET /readyz` returns 200 with `{"status":"ready"}` when the PostgreSQL session is writable, the migration ledger matches versions 1–9 and core relations resolve. Failure or a timeout after one second returns 503. Both probes are public.
+`GET /healthz` returns 200 with `{"status":"alive"}`. `GET /readyz` returns 200 with `{"status":"ready"}` when the PostgreSQL session is writable, the migration ledger matches versions 1–10 and core relations resolve. Failure or a timeout after one second returns 503. Both probes are public.
 
 ## Admission and errors
 
@@ -153,6 +153,12 @@ Nodes include id, predecessor_id, type, depth, attempt_count, scheduled_at, comp
 5. `eligible` otherwise. No worker or position is guaranteed.
 
 Other states report their lifecycle status. Overview eligibility counts work ready before the capacity check. First-attempt queue wait excludes time until both the schedule and predecessor permit release. A linked insert emits one transactional `job.link` event with the child as resource and predecessor UUID in the result. See [recovery](RUNBOOK.md#held-jobs).
+
+## Workflows (migration 010)
+
+`POST /v1/workflows` accepts a name, an optional `idempotency_key` and 1 to 100 jobs with up to 500 links. Each job takes the fields of a normal submission plus a `key` that is unique in the workflow and an `after` list of the keys it waits for. Relay stores all of it or none of it. A cycle, an unknown key or a duplicate key returns 400 and names the jobs involved. An identical replay returns the original workflow with 200, and different content under the same key returns 409.
+
+`GET /v1/workflows` lists workflows, newest first, with a count of jobs in each state. `GET /v1/workflows/{id}` adds every job, how many prerequisites each still waits on (`waiting_on`) and, once all jobs succeed, the `critical_path` that set the finish time. `POST /v1/workflows/{id}/cancel` cancels jobs that have not started. `POST /v1/workflows/{id}/retry` gives each failed job one more attempt. See [Workflows](WORKFLOWS.md).
 
 ## Recovery and retention snapshots
 

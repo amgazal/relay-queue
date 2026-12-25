@@ -18,6 +18,7 @@ GRANT SELECT ON :"relay_schema".jobs TO relay_worker;
 GRANT UPDATE (state, attempt_count, lease_owner, lock_token, lease_expires_at,
               updated_at, available_at, completed_at) ON :"relay_schema".jobs TO relay_worker;
 GRANT SELECT, INSERT, UPDATE ON :"relay_schema".job_attempts TO relay_worker;
+GRANT SELECT, INSERT ON :"relay_schema".workflows, :"relay_schema".workflow_edges TO relay_api;
 GRANT SELECT ON :"relay_schema".management_events, :"relay_schema".worker_instances TO relay_api;
 GRANT SELECT(id,max_concurrent,max_priority,allowed_queues) ON :"relay_schema".applications TO relay_worker;
 GRANT INSERT, SELECT, UPDATE(active,status,last_seen) ON :"relay_schema".worker_instances TO relay_worker;

@@ -37,6 +37,9 @@ func checkCapacity(ctx context.Context, tx pgx.Tx, limit int) error {
 
 type Detail struct {
 	Predecessor  *string    `json:"predecessor_id,omitempty"`
+	Workflow     *string    `json:"workflow_id,omitempty"`
+	WorkflowKey  *string    `json:"workflow_key,omitempty"`
+	Waiting      int32      `json:"waiting_on,omitempty"`
 	RetryInitial int32      `json:"retry_initial_seconds"`
 	RetryMax     int32      `json:"retry_max_seconds"`
 	Schedule     *string    `json:"schedule_id,omitempty"`
@@ -56,12 +59,12 @@ type Detail struct {
 	LastError *string    `json:"last_error,omitempty"`
 }
 
-const detailFields = `j.predecessor_id::text,j.retry_initial_seconds,j.retry_max_seconds,j.schedule_id::text,j.occurrence_at,j.lease_expires_at,j.queue_name,j.id::text,j.kind,j.state,j.priority,j.attempt_count,j.max_attempts,j.created_at,j.available_at,j.completed_at,
+const detailFields = `j.predecessor_id::text,j.workflow_id::text,j.workflow_key,j.unmet,j.retry_initial_seconds,j.retry_max_seconds,j.schedule_id::text,j.occurrence_at,j.lease_expires_at,j.queue_name,j.id::text,j.kind,j.state,j.priority,j.attempt_count,j.max_attempts,j.created_at,j.available_at,j.completed_at,
  (SELECT error_message FROM job_attempts WHERE job_id=j.id AND error_message IS NOT NULL ORDER BY attempt_number DESC LIMIT 1)`
 
 func scanDetail(row pgx.Row) (Detail, error) {
 	var d Detail
-	err := row.Scan(&d.Predecessor, &d.RetryInitial, &d.RetryMax, &d.Schedule, &d.Occurrence, &d.Lease, &d.Queue, &d.ID, &d.Kind, &d.Status, &d.Priority, &d.Attempts, &d.Max, &d.Created, &d.Scheduled, &d.Completed, &d.LastError)
+	err := row.Scan(&d.Predecessor, &d.Workflow, &d.WorkflowKey, &d.Waiting, &d.RetryInitial, &d.RetryMax, &d.Schedule, &d.Occurrence, &d.Lease, &d.Queue, &d.ID, &d.Kind, &d.Status, &d.Priority, &d.Attempts, &d.Max, &d.Created, &d.Scheduled, &d.Completed, &d.LastError)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrMissing
 	}
