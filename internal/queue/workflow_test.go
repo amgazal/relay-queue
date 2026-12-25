@@ -202,6 +202,9 @@ func TestWorkflowConcurrency(t *testing.T) {
 func TestListenWakes(t *testing.T) {
 	ctx := t.Context()
 	q := database(t)
+	// Notifications reach every schema in the database, and other packages test
+	// at the same time, so listen on a route only this test uses.
+	q.Routes = []string{"listen_wakes"}
 	wakes := make(chan struct{}, 100)
 	go func() { _ = q.Listen(ctx, func() { wakes <- struct{}{} }) }()
 	wait := func(why string) {
@@ -221,12 +224,16 @@ func TestListenWakes(t *testing.T) {
 		}
 	}
 	wait("connection")
-	_, _, err := q.Submit(ctx, Submission{Kind: "x", Payload: []byte("{}")}, 60, 0)
+	_, _, err := q.Submit(ctx, Submission{Kind: "x", Payload: []byte("{}"), Queue: "listen_wakes"}, 60, 0)
 	check(t, err)
 	quiet("delayed job")
 	submit(t, q, Submission{Kind: "x", Payload: []byte("{}"), Queue: "other"})
 	quiet("another route")
-	id, _, err := q.SubmitWorkflow(ctx, WorkflowSubmission{Name: "w", Nodes: []Node{node("a"), node("b"), node("c", "a", "b")}}, 0)
+	nodes := []Node{node("a"), node("b"), node("c", "a", "b")}
+	for i := range nodes {
+		nodes[i].Queue = "listen_wakes"
+	}
+	id, _, err := q.SubmitWorkflow(ctx, WorkflowSubmission{Name: "w", Nodes: nodes}, 0)
 	check(t, err)
 	wait("roots")
 	quiet("held job")
