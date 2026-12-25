@@ -3,7 +3,7 @@
 Client and worker for [Relay](https://github.com/amgazal/relay-queue). ES modules, Node 22 or later, no dependencies. Keep the key on a server, never in a browser.
 
 ```sh
-npm install https://github.com/amgazal/relay-queue/releases/latest/download/relay-sdk.tgz
+npm install github:amgazal/relay-queue
 ```
 
 ```ts

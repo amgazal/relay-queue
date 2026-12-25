@@ -9,18 +9,19 @@ git clone https://github.com/amgazal/relay-queue.git && cd relay-queue
 docker compose -f quickstart.yaml up -d --wait
 ```
 
-That starts PostgreSQL and Relay on `http://127.0.0.1:8080` with the key `local-development-key`. Without Docker, download a binary from [Releases](https://github.com/amgazal/relay-queue/releases) and point it at any PostgreSQL 17 database:
+That starts PostgreSQL and Relay on `http://127.0.0.1:8080` with the key `local-development-key`. Without Docker, build it with Go 1.27 and point it at any PostgreSQL 17 database:
 
 ```sh
+go install github.com/amgazal/relay-queue/cmd/relay-api@main
 export RELAY_DATABASE_URL=postgres://user:password@localhost:5432/relay
 export RELAY_AUTO_MIGRATE=true RELAY_API_KEY=local-development-key
-./relay-api
+relay-api
 ```
 
 ## JavaScript
 
 ```sh
-npm install https://github.com/amgazal/relay-queue/releases/latest/download/relay-sdk.tgz
+npm install github:amgazal/relay-queue
 ```
 
 ```js
