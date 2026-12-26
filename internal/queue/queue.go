@@ -256,7 +256,13 @@ func (q *Queue) Claim(ctx context.Context, worker string, limit int, lease time.
 		args = append(args, q.owner)
 		routeFilter += fmt.Sprintf(" AND j.application_id=$%d", len(args))
 	}
-	rows, err := q.pool.Query(ctx, `WITH candidates AS (
+	// The indexes already hold jobs in this order. Statistics taken while the
+	// queue is empty tell PostgreSQL to expect no backlog, and it would then sort
+	// all of one to find each job. Both statements share one transaction and one
+	// round trip.
+	batch := &pgx.Batch{}
+	batch.Queue("SELECT set_config('enable_sort','off',true)")
+	batch.Queue(`WITH candidates AS (
  SELECT j.id FROM jobs j JOIN applications a ON a.id=j.application_id
  WHERE j.priority<=a.max_priority AND (cardinality(a.allowed_queues)=0 OR j.queue_name=ANY(a.allowed_queues))
  AND j.application_id NOT IN (SELECT r.application_id FROM jobs r JOIN applications p ON p.id=r.application_id
@@ -274,6 +280,23 @@ func (q *Queue) Claim(ctx context.Context, worker string, limit int, lease time.
  SELECT id,attempt_count,lease_owner,lock_token,clock_timestamp() FROM claimed RETURNING job_id
  ) SELECT `+fields+`,j.lock_token::text,j.lease_expires_at FROM claimed j JOIN history h ON h.job_id=j.id
  ORDER BY j.priority DESC,j.available_at,j.id`, args...)
+	results := q.pool.SendBatch(ctx, batch)
+	claims, err := collectClaims(results, worker)
+	// Closing reports a failed commit. Without it the claim never happened.
+	if closed := results.Close(); err == nil {
+		err = closed
+	}
+	if err != nil {
+		return nil, err
+	}
+	return claims, nil
+}
+
+func collectClaims(results pgx.BatchResults, worker string) ([]Claim, error) {
+	if _, err := results.Exec(); err != nil {
+		return nil, err
+	}
+	rows, err := results.Query()
 	if err != nil {
 		return nil, err
 	}

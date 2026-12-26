@@ -17,7 +17,7 @@ import (
 var files embed.FS
 
 // Latest is the schema version this build needs.
-const Latest = 12
+const Latest = 13
 
 // Apply brings the schema up to date in one transaction and returns the
 // versions it added. It uses the same lock and ledger as apply.psql, so the two

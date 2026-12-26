@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 );
 DO $$
 BEGIN
-    IF EXISTS (SELECT FROM schema_migrations WHERE version NOT BETWEEN 1 AND 12)
+    IF EXISTS (SELECT FROM schema_migrations WHERE version NOT BETWEEN 1 AND 13)
        OR (SELECT count(*) <> max(version) FROM schema_migrations) THEN
         RAISE EXCEPTION 'Unknown or incomplete Relay migration history';
     END IF;
@@ -72,5 +72,10 @@ SELECT NOT EXISTS (SELECT FROM schema_migrations WHERE version = 12) AS apply_v1
 \if :apply_v12
     \ir 012_shared_claims.sql
     INSERT INTO schema_migrations(version) VALUES (12);
+\endif
+SELECT NOT EXISTS (SELECT FROM schema_migrations WHERE version = 13) AS apply_v13 \gset
+\if :apply_v13
+    \ir 013_steady_claims.sql
+    INSERT INTO schema_migrations(version) VALUES (13);
 \endif
 COMMIT;
