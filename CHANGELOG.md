@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- **Batches.** `POST /v1/jobs/batch` takes up to 500 jobs and saves all of them or none. Sending it again returns the original jobs. In the clients it's `submitMany` and `submit_many`.
+- **A backlog no longer slows the queue down.** If PostgreSQL had gathered its statistics while the queue was empty, every claim read the whole backlog. With 5,000 jobs waiting, one job read 4,974 rows, and now reads 5. (Migration 013) [How it was found](docs/BENCHMARKS.md#version-13-a-backlog-that-got-slower-as-it-grew)
+
+**Upgrading:** migration 013 replaces one function and doesn't touch your data. Replace the API and workers together, as before.
+
 ## 1.2.0
 
 - **Much shorter waits in a burst.** Every claim and submission used to lock its application's row until the change was on disk, so one application's jobs started in single file. They now share the row unless there's a limit to count against. With 5,000 jobs sent as fast as possible, the median job went from waiting 2.2 seconds to under 20 ms. Limits are still exact. (Migration 012)

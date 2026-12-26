@@ -1,0 +1,262 @@
+[
+ {
+  "version": "current",
+  "workload": "api",
+  "jobs": 5000,
+  "trials": 9,
+  "completed_per_second": [
+   524.01,
+   464.68,
+   548.9
+  ],
+  "admitted_per_second": [
+   524.39,
+   465.23,
+   549.33
+  ],
+  "enqueue_p50_ms": [
+   26.12,
+   25.31,
+   30.16
+  ],
+  "enqueue_p99_ms": [
+   47.42,
+   42.48,
+   53.96
+  ],
+  "end_to_end_p50_ms": [
+   20.9,
+   20.04,
+   23.52
+  ],
+  "end_to_end_p95_ms": [
+   33.96,
+   30.69,
+   36.86
+  ],
+  "end_to_end_p99_ms": [
+   42.28,
+   38.29,
+   47.85
+  ],
+  "drain_s": [
+   0.02,
+   0.01,
+   0.02
+  ],
+  "accepted": 45000,
+  "succeeded": 45000,
+  "dead": 0,
+  "expired": 0,
+  "http_rejections": 0,
+  "peak_queued": 7.0
+ },
+ {
+  "version": "current",
+  "workload": "batch",
+  "jobs": 5000,
+  "trials": 5,
+  "completed_per_second": [
+   300.66,
+   288.71,
+   654.25
+  ],
+  "admitted_per_second": [
+   1942.56,
+   1636.65,
+   2245.31
+  ],
+  "enqueue_p50_ms": [
+   444.99,
+   400.73,
+   534.83
+  ],
+  "enqueue_p99_ms": [
+   918.54,
+   683.13,
+   1029.7
+  ],
+  "end_to_end_p50_ms": [
+   9324.75,
+   3633.34,
+   9715.38
+  ],
+  "end_to_end_p95_ms": [
+   13677.27,
+   5340.31,
+   14705.54
+  ],
+  "end_to_end_p99_ms": [
+   13805.03,
+   5492.0,
+   14907.1
+  ],
+  "drain_s": [
+   13.87,
+   5.54,
+   14.96
+  ],
+  "accepted": 25000,
+  "succeeded": 25000,
+  "dead": 0,
+  "expired": 0,
+  "http_rejections": 0,
+  "peak_queued": 4379.0
+ },
+ {
+  "version": "current",
+  "workload": "chaos",
+  "jobs": 10000,
+  "trials": 1,
+  "completed_per_second": [
+   345.44,
+   345.44,
+   345.44
+  ],
+  "admitted_per_second": [
+   1447.59,
+   1447.59,
+   1447.59
+  ],
+  "enqueue_p50_ms": [
+   9.3,
+   9.3,
+   9.3
+  ],
+  "enqueue_p99_ms": [
+   14.61,
+   14.61,
+   14.61
+  ],
+  "end_to_end_p50_ms": [
+   13937.98,
+   13937.98,
+   13937.98
+  ],
+  "end_to_end_p95_ms": [
+   17119.33,
+   17119.33,
+   17119.33
+  ],
+  "end_to_end_p99_ms": [
+   17374.74,
+   17374.74,
+   17374.74
+  ],
+  "drain_s": [
+   17.43,
+   17.43,
+   17.43
+  ],
+  "accepted": 10003,
+  "succeeded": 10002,
+  "dead": 1,
+  "expired": 13,
+  "http_rejections": 0,
+  "peak_queued": 0
+ },
+ {
+  "version": "current",
+  "workload": "sustained",
+  "jobs": 120000,
+  "trials": 1,
+  "completed_per_second": [
+   199.98,
+   199.98,
+   199.98
+  ],
+  "admitted_per_second": [
+   200.0,
+   200.0,
+   200.0
+  ],
+  "enqueue_p50_ms": [
+   1.57,
+   1.57,
+   1.57
+  ],
+  "enqueue_p99_ms": [
+   4.08,
+   4.08,
+   4.08
+  ],
+  "end_to_end_p50_ms": [
+   54.11,
+   54.11,
+   54.11
+  ],
+  "end_to_end_p95_ms": [
+   55.8,
+   55.8,
+   55.8
+  ],
+  "end_to_end_p99_ms": [
+   59.39,
+   59.39,
+   59.39
+  ],
+  "drain_s": [
+   0.06,
+   0.06,
+   0.06
+  ],
+  "accepted": 120000,
+  "succeeded": 120000,
+  "dead": 0,
+  "expired": 0,
+  "http_rejections": 0,
+  "peak_queued": 1.0
+ },
+ {
+  "version": "first",
+  "workload": "api",
+  "jobs": 5000,
+  "trials": 9,
+  "completed_per_second": [
+   780.59,
+   742.38,
+   793.3
+  ],
+  "admitted_per_second": [
+   781.99,
+   743.19,
+   794.57
+  ],
+  "enqueue_p50_ms": [
+   17.55,
+   17.27,
+   18.15
+  ],
+  "enqueue_p99_ms": [
+   30.5,
+   28.92,
+   38.59
+  ],
+  "end_to_end_p50_ms": [
+   20.12,
+   19.27,
+   21.42
+  ],
+  "end_to_end_p95_ms": [
+   33.15,
+   30.16,
+   35.55
+  ],
+  "end_to_end_p99_ms": [
+   41.83,
+   35.95,
+   51.3
+  ],
+  "drain_s": [
+   0.01,
+   0.01,
+   0.02
+  ],
+  "accepted": 45000,
+  "succeeded": 45000,
+  "dead": 0,
+  "expired": 0,
+  "http_rejections": 0,
+  "peak_queued": 11.0
+ }
+]

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "relay-queue"
-version = "1.2.0"
+version = "1.3.0"
 description = "Client and worker for the Relay job queue"
 readme = "README.md"
 license = "MIT"

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping
 
 __all__ = ["Relay", "Worker", "Job", "RelayError", "PermanentError"]
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 log = logging.getLogger("relay_queue")
 
 _KINDS = {400: "validation", 401: "authentication", 403: "authorization", 404: "missing", 409: "conflict", 413: "validation", 429: "rate_limit"}

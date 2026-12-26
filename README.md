@@ -51,6 +51,7 @@ These ran on small test machines, so compare them with each other and not with a
 
 - **Delays, schedules and retries**, with growing waits between tries.
 - **Workflows.** Link up to 100 jobs. A failure holds back only the jobs that depend on it, and a retry carries on from there. [Guide](docs/WORKFLOWS.md)
+- **Batches.** Send up to 500 jobs in one request. Either all of them are saved or none are.
 - **Signed webhooks**, which can't be pointed at your private network.
 - **Separate applications**, each with its own keys, limits and history.
 - **A console**, a command line tool, Prometheus metrics and an audit log. [Tour](docs/CONSOLE.md)
@@ -83,11 +84,12 @@ The quick start key is public and works only from your own machine. For anything
 
 | Test | Result |
 | --- | ---: |
-| 200 jobs a second for ten minutes, each taking 50 ms | All 120,000 finished. 99% were done within 58 ms |
-| 5,000 jobs sent as fast as possible, nine times | 557 a second, median wait 19 ms |
-| The same burst on the first version, same machine | 816 a second, median wait 19 ms |
+| 200 jobs a second for ten minutes, each taking 50 ms | All 120,000 finished. 99% were done within 54 ms |
+| 5,000 jobs as fast as possible, one per request | 947 a second, median wait 12 ms |
+| 5,000 jobs as fast as possible, 100 per request | Accepted at 3,692 a second, finished at 1,241 |
+| One per request on the first version, same machine | 1,414 a second, median wait 12 ms |
 
-Version 1.2, four workers with four slots each, on a shared four-CPU GitHub machine that also ran PostgreSQL and the load generator. The current version does more for every job, such as checking keys, limits and dependencies, and it costs about a third of the burst rate. [Methods and every run](docs/BENCHMARKS.md)
+Version 1.3, four workers with four slots each, on a shared GitHub machine that also ran PostgreSQL and the load generator. For single requests the current version does more for every job, such as checking keys, limits and dependencies, and it costs about a third of the burst rate. [Methods and every run](docs/BENCHMARKS.md)
 
 ## Why I built it
 

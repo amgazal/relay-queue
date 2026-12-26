@@ -1,5 +1,35 @@
 # Relay reliability and performance measurements
 
+## Version 1.3: a backlog that got slower as it grew
+
+1.3 accepts up to 500 jobs in one request. The first test of it sent 5,000 jobs, 100 at a time, five times. Relay took them in quickly, and then finished them slowly:
+
+| Round | 1 | 2 | 3 | 4 | 5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Completed/s | 654 | 636 | 301 | 289 | 299 |
+
+The same workers finished 524 a second when the jobs came one by one. Work already waiting should be faster to get through, not slower, and nothing about the third round was different.
+
+**What was wrong.** PostgreSQL plans a query from statistics it gathers now and then. A queue is empty most of the time, so between rounds two and three it recorded that queued jobs hardly exist. From then on it read the entire backlog and sorted it to find each next job, and read it again when each job finished to look for others waiting on it. Reproduced locally with 5,000 jobs waiting, one job read 4,974 rows.
+
+**What changed.** The indexes already hold jobs in the right order, so a claim now tells PostgreSQL not to sort, whatever the statistics say. Finishing a job looks up its children by parent first (migration 013). One job now reads 5 rows. On the local database that took 16 connections from 367 to 1,675 jobs a second. A test fails if the count climbs again.
+
+**An attempt that failed.** Telling PostgreSQL not to sort adds a large pretend cost to the few sorts it can't avoid. That was enough to start its JIT compiler for every claim, and jobs took up to two seconds to start. The existing tests caught it, and claims now leave the compiler off.
+
+**After.** On a GitHub machine (Xeon 6975P-C), medians of nine bursts, and five for batches:
+
+| Test | Completed/s | Submitted/s |
+| --- | ---: | ---: |
+| 5,000 jobs, one per request, first version | 1,414 | 1,417 |
+| 5,000 jobs, one per request, 1.3 | 947 | 948 |
+| 5,000 jobs, 100 per request, 1.3 | **1,241** | **3,692** |
+
+GitHub gives each run a different machine, so compare the two runs by ratio. Batches went from 43% slower than single requests to 31% faster.
+
+The same run repeated the longer tests. All 120,000 jobs of the ten-minute test finished, 99% within 54 ms. The crash test accounted for all 10,003 jobs.
+
+[Before](../benchmarks/v1.3/before.json) · [After](../benchmarks/v1.3/after.json)
+
 ## Version 1.2 against the first version
 
 The numbers further down were measured in November on the first version. In December the same test ran on GitHub's machines with both versions taking turns: three rounds of three bursts each, 5,000 jobs per burst, 16 clients, four workers with four slots. [The workflow](../.github/workflows/benchmark.yml) can be run by anyone.
@@ -23,7 +53,7 @@ GitHub gives each run whatever machine is free, so compare within a machine, not
 
 **What's still slower.** Workers keep up again, but submitting a job costs more than it did, because Relay now checks keys, policy and dependencies and keeps more indexes. That's worth about a third of the burst rate.
 
-**A longer run.** 1.2 took 200 new jobs a second for ten minutes, each 50 ms long. All 120,000 finished, Half were done within 54 ms and 99% within 57 ms. On the other machine this step stopped before reporting, because the load generator skipped a late iteration and the script expected an exact count. No request failed, and the script now counts what was sent.
+**A longer run.** 1.2 took 200 new jobs a second for ten minutes, each 50 ms long. All 120,000 finished. Half were done within 54 ms and 99% within 57 ms. On the other machine this step stopped before reporting, because the load generator skipped a late iteration and the script expected an exact count. No request failed, and the script now counts what was sent.
 
 **The crash test.** Run once on each of the three machines. Each time all 10,003 jobs were accounted for: 10,002 finished, and one had been set up to fail.
 
