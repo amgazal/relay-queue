@@ -16,7 +16,7 @@ export interface Job {
 export type ErrorKind = "configuration"|"transport"|"timeout"|"cancelled"|"authentication"|"authorization"|
   "validation"|"rate_limit"|"missing"|"conflict"|"api"|"protocol";
 export class RelayError extends Error {
-  constructor(kind:ErrorKind,status?:number);
+  constructor(kind:ErrorKind,status?:number,detail?:string);
   readonly kind:ErrorKind; readonly status?:number;
 }
 export class RelayClient {

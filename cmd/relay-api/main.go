@@ -70,6 +70,9 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	if os.Getenv("RELAY_API_KEY") == "local-development-key" {
+		log.Warn("using the public quick start key; set RELAY_API_KEY or run relay-admin setup before anyone else can reach this server", "component", "api")
+	}
 	p.Hub = queue.NewHub()
 	handler, err := api.WithPolicy(pool, os.Getenv("RELAY_API_KEY"), limit, log.With("component", "api"), m, p)
 	if err != nil {

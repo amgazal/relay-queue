@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- **Ready-made images.** `ghcr.io/amgazal/relay` holds the API and the admin tool for Intel and Arm, so trying Relay no longer needs a checkout or a build.
+- Errors in the JavaScript client now carry the server's explanation, such as which field was wrong.
+- `RelayWorker` prints handler errors unless you pass your own `onError`. Before, a failing handler was silent.
+- The API warns at startup when it runs with the public quick start key.
+- Every push and a weekly run check Go, npm and container dependencies for known vulnerabilities. The console moved to a patched Vite.
+
 ## 1.0.0
 
 - **Remote workers.** Applications can claim, renew, complete and fail their own jobs over HTTP, so handlers live in their own code. [Guide](docs/WORKERS.md)
