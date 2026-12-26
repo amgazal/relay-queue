@@ -1,5 +1,6 @@
 # Relay for local development: PostgreSQL and one Relay container.
 #   docker compose -f quickstart.yaml up -d --wait
+# You need only this file.
 # The key below is public. For anything reachable by others, follow docs/DEPLOYMENT.md.
 name: relay-quickstart
 services:
@@ -12,7 +13,7 @@ services:
       interval: 2s
       retries: 30
   relay:
-    build: {context: ., target: api}
+    image: ${RELAY_IMAGE:-ghcr.io/amgazal/relay:1}
     depends_on: {db: {condition: service_healthy}}
     environment:
       RELAY_DATABASE_URL: postgres://relay:relay_local@db:5432/relay

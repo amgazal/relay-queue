@@ -85,4 +85,5 @@ studio-test:
 test-clients:
 	sh tests/clients.sh
 quickstart:
-	docker compose -f quickstart.yaml up --build -d --wait
+	docker build --target api -t relay:local .
+	RELAY_IMAGE=relay:local docker compose -f quickstart.yaml up -d --wait

@@ -5,7 +5,7 @@ Your application submits jobs over HTTP and runs the handlers in its own code. R
 ## Start Relay
 
 ```sh
-git clone https://github.com/amgazal/relay-queue.git && cd relay-queue
+curl -O https://raw.githubusercontent.com/amgazal/relay-queue/main/quickstart.yaml
 docker compose -f quickstart.yaml up -d --wait
 ```
 
@@ -69,6 +69,8 @@ Runnable versions are in [examples/worker-node](../examples/worker-node/worker.j
 ## What to know
 
 **A job can run more than once.** A worker can finish the work and lose its connection before saying so. Use the job ID to make the effect safe to repeat, for example as the message ID of an email or a unique key in your own table.
+
+**Seeing failures.** Both clients print a handler's error by default. In JavaScript, pass `onError(error, job)` to send it to your own logs.
 
 **Failing and giving up.** Throw any error and Relay waits, then tries again, up to `max_attempts`. The wait starts at `retry_initial_seconds` and doubles up to `retry_max_seconds`. Throw `PermanentError` when another try can't help, such as for a malformed file. The error message is stored with the attempt, so leave secrets out of it.
 
