@@ -23,3 +23,16 @@ jobs:
       # Reports only vulnerable code that Relay can actually reach.
       - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - run: npm --prefix dashboard audit --audit-level=high
+  published-quick-start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      # The same steps a newcomer takes: one file, the published image, one job.
+      - run: |
+          mkdir /tmp/new && cp quickstart.yaml /tmp/new && cd /tmp/new
+          docker compose -f quickstart.yaml up -d --wait
+          curl -fsS -H 'Authorization: Bearer local-development-key' -H 'Content-Type: application/json' \
+            -d '{"type":"hello","payload":{}}' http://127.0.0.1:8080/v1/jobs | grep '"queued"'
