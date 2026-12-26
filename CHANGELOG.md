@@ -6,7 +6,7 @@
 - Errors in the JavaScript client now carry the server's explanation, such as which field was wrong.
 - `RelayWorker` prints handler errors unless you pass your own `onError`. Before, a failing handler was silent.
 - The API warns at startup when it runs with the public quick start key.
-- Every push and a weekly run check Go, npm and container dependencies for known vulnerabilities. The console moved to a patched Vite.
+- Built with Go 1.27.5, which fixes GO-2026-7052 in the HTTP/2 code Relay uses. Every push and a weekly run now check Go, npm and container dependencies for known vulnerabilities. The console moved to a patched Vite.
 
 ## 1.0.0
 
