@@ -46,14 +46,14 @@ func TestNotifySurvivesDisconnect(t *testing.T) {
 	started := make(chan struct{}, 10)
 	start(t, p, c, Registry{"quick": func(context.Context, json.RawMessage) error { started <- struct{}{}; return nil }})
 	time.Sleep(300 * time.Millisecond)
-	// Listeners in parallel test packages reconnect the same way.
-	tag, err := p.Exec(t.Context(), "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query='LISTEN relay_ready' AND datname=current_database()")
+	// Drop only this test's listener: other packages listen on the same database.
+	tag, err := p.Exec(t.Context(), "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query='LISTEN relay_ready' AND application_name=current_setting('application_name')")
 	if err != nil || tag.RowsAffected() == 0 {
 		t.Fatal("no listener", err)
 	}
 	enqueue(t, p, "quick", 1, "{}")
 	await1(t, started)
-	eventually(t, p, "SELECT count(*)>0 FROM pg_stat_activity WHERE query='LISTEN relay_ready' AND datname=current_database()")
+	eventually(t, p, "SELECT count(*)>0 FROM pg_stat_activity WHERE query='LISTEN relay_ready' AND application_name=current_setting('application_name')")
 }
 
 func await1(t *testing.T, ch <-chan struct{}) {
