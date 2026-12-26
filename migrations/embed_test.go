@@ -55,10 +55,10 @@ func TestApply(t *testing.T) {
 		t.Fatal("not ready", counts)
 	}
 	// An upgrade from the previous release adds only what is missing.
-	if _, err = pool.Exec(ctx, "ALTER TABLE jobs DROP COLUMN result; DELETE FROM schema_migrations WHERE version=11"); err != nil {
+	if _, err = pool.Exec(ctx, "ALTER TABLE jobs DROP COLUMN result; DELETE FROM schema_migrations WHERE version>=11"); err != nil {
 		t.Fatal(err)
 	}
-	if added, err := migrations.Apply(ctx, pool); err != nil || !reflect.DeepEqual(added, []int{11}) {
+	if added, err := migrations.Apply(ctx, pool); err != nil || !reflect.DeepEqual(added, []int{11, 12}) {
 		t.Fatal(added, err)
 	}
 	for _, sql := range []string{"INSERT INTO schema_migrations(version) VALUES(12)", "DELETE FROM schema_migrations WHERE version IN (4,12)"} {
