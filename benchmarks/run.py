@@ -89,7 +89,7 @@ class Lab:
             args.extend(["-e", key])
         p = subprocess.run(args+[K6, "run", "--quiet", "--log-output=stdout", "--log-format=raw",
                                  "/load.js"], env=self.env | extra, text=True, capture_output=True,
-                           timeout=260)
+                           timeout=260+seconds)
         if p.returncode:
             raise RuntimeError(f"k6 failed: {p.stderr[-1000:]} {p.stdout[-1000:]}")
         rows = [json.loads(line) for line in p.stdout.splitlines() if line.startswith("[")]
@@ -184,7 +184,7 @@ def measured(lab, mode, replicas, n, idx, rate, seconds, ledger_dir=None):
             snap=lab.sample(urls)
             snap["elapsed_s"]=round(time.monotonic()-begin,3)
             samples.append(snap)
-            stop.wait(1)
+            stop.wait(5 if seconds>120 else 1)
     stop=threading.Event()
     with concurrent.futures.ThreadPoolExecutor(2) as executor:
         monitor=executor.submit(collect,stop) if urls else None
@@ -233,7 +233,7 @@ def measured(lab, mode, replicas, n, idx, rate, seconds, ledger_dir=None):
     span=(max(r[4] for r in rows)-min(r[4]-r[3] for r in rows))/1000
     r.update(signals,mode=mode,replicas=replicas,repeat=idx,expected=n+len(control),load_jobs=n,
              errors=sum(x[1] not in (200,201) for x in rows),replays=sum(x[1]==200 for x in rows),
-             elapsed_s=round(elapsed,3),deadline_s=300,http_requests=len(rows),http_span_s=round(span,3),
+             elapsed_s=round(elapsed,3),deadline_s=300+(seconds if rate else 0),http_requests=len(rows),http_span_s=round(span,3),
              request_rps=round(len(rows)/span,2),admitted_rps=round(n/span,2),
              enqueue_ms=[percentile([row[3] for row in rows if row[1]==201],p) for p in (.5,.95,.99)],
              e2e_ms=[round(v,3) for v in timing["latency"]],completion_rps=round(r["succeeded"]/float(timing["span"]),2),
@@ -254,7 +254,7 @@ def main():
     parser.add_argument("--ledger-dir",type=Path,help="retain complete accepted UUID sets outside the compact report")
     a=parser.parse_args()
     require(1<=a.jobs<=20000 and 1<=a.chaos_jobs<=20000 and 1<=a.repeats<=5 and
-            1<=a.seconds<=120 and 1<=a.rate<=500 and a.rate*a.seconds<=30000,"workload outside bounds")
+            1<=a.seconds<=900 and 1<=a.rate<=500 and a.rate*a.seconds<=150000,"workload outside bounds")
     lab=Lab()
     print("Isolated project:",lab.project,flush=True)
     try:
