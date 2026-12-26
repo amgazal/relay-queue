@@ -258,10 +258,11 @@ func (q *Queue) Claim(ctx context.Context, worker string, limit int, lease time.
 	}
 	// The indexes already hold jobs in this order. Statistics taken while the
 	// queue is empty tell PostgreSQL to expect no backlog, and it would then sort
-	// all of one to find each job. Both statements share one transaction and one
-	// round trip.
+	// all of one to find each job. Turning sorts off adds a large nominal cost to
+	// those a claim can't avoid, which would start the JIT compiler, so that goes
+	// too. Both statements share one transaction and one round trip.
 	batch := &pgx.Batch{}
-	batch.Queue("SELECT set_config('enable_sort','off',true)")
+	batch.Queue("SELECT set_config('enable_sort','off',true),set_config('jit','off',true)")
 	batch.Queue(`WITH candidates AS (
  SELECT j.id FROM jobs j JOIN applications a ON a.id=j.application_id
  WHERE j.priority<=a.max_priority AND (cardinality(a.allowed_queues)=0 OR j.queue_name=ANY(a.allowed_queues))
