@@ -3,8 +3,8 @@ const states = new Set(["queued","running","succeeded","dead","cancelled"]);
 const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
 export class RelayError extends Error {
-  constructor(kind, status) {
-    super("Relay request failed (" + kind + ")");
+  constructor(kind, status, detail) {
+    super("Relay request failed (" + kind + ")" + (detail ? ": " + detail : ""));
     this.name = "RelayError";
     this.kind = kind;
     this.status = status;
@@ -42,12 +42,13 @@ export class RelayClient {
   #timeout;
   constructor({baseUrl, apiKey, timeoutMs = 5000, allowInsecureHttp = false}) {
     let url;
-    try { url = new URL(baseUrl); } catch { throw new RelayError("configuration"); }
+    try { url = new URL(baseUrl); } catch { throw new RelayError("configuration", undefined, "baseUrl is not a URL"); }
     if (url.username || url.password || url.search || url.hash || url.pathname !== "/" ||
         !(url.protocol === "https:" || (url.protocol === "http:" &&
           (allowInsecureHttp || ["localhost","127.0.0.1","[::1]"].includes(url.hostname)))) ||
         typeof apiKey !== "string" || !apiKey || /\s/.test(apiKey) ||
-        !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647) throw new RelayError("configuration");
+        !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647) throw new RelayError("configuration", undefined,
+          "use an https URL without a path, and a key. Plain http needs localhost or allowInsecureHttp");
     this.#origin = url.origin;
     this.#key = apiKey;
     this.#timeout = timeoutMs;
@@ -64,10 +65,11 @@ export class RelayClient {
         redirect:"manual", headers:{Authorization:"Bearer "+this.#key, "Content-Type":"application/json"} });
       if (!response.ok) {
         const status=response.status;
-        await response.body?.cancel();
+        // Relay's own explanation, such as which field was wrong. A proxy may answer with something else.
+        const detail = await response.json().then(body => body?.error?.message, () => undefined);
         const kind = ({400:"validation",401:"authentication",403:"authorization",404:"missing",
           409:"conflict",413:"validation",429:"rate_limit"})[status] ?? "api";
-        throw new RelayError(kind,status);
+        throw new RelayError(kind,status,typeof detail === "string" ? detail.slice(0,500) : undefined);
       }
       return response.status === 204 ? undefined : await response.json();
     } catch (err) {
@@ -143,6 +145,9 @@ export class PermanentError extends Error {
   constructor(message) { super(message); this.name = "PermanentError"; }
 }
 
+// Without this, a failing handler would look like a worker that does nothing.
+const report = (error, job) => console.error(job ? `Job ${job.id} (${job.type}) failed on attempt ${job.attempt}:` : "Relay worker:", error);
+
 const pause = (ms, signal) => new Promise(resolve => {
   if (signal.aborted) return resolve();
   const timer = setTimeout(done, ms);
@@ -158,10 +163,11 @@ export class RelayWorker {
   #client; #handlers; #options; #active = new Set(); #running;
   #closing = new AbortController(); #killed = new AbortController();
   constructor(client, handlers, options = {}) {
-    const {queues = ["default"], concurrency = 4, leaseSeconds = 30, name = "node-" + process.pid, onError = () => {}, waitSeconds = 20} = options;
+    const {queues = ["default"], concurrency = 4, leaseSeconds = 30, name = "node-" + process.pid, onError = report, waitSeconds = 20} = options;
     const types = Object.keys(handlers ?? {});
     if (!(client instanceof RelayClient) || !types.length || types.some(t => typeof handlers[t] !== "function") ||
-        !Number.isInteger(concurrency) || concurrency < 1 || !Number.isInteger(leaseSeconds) || leaseSeconds < 5 || leaseSeconds > 900) throw new RelayError("configuration");
+        !Number.isInteger(concurrency) || concurrency < 1 || !Number.isInteger(leaseSeconds) || leaseSeconds < 5 || leaseSeconds > 900) throw new RelayError("configuration", undefined,
+          "pass a RelayClient, at least one handler function, concurrency of 1 or more, and leaseSeconds from 5 to 900");
     this.#client = client; this.#handlers = handlers;
     this.#options = {queues, concurrency, leaseSeconds, name, onError, waitSeconds, types};
   }

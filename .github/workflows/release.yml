@@ -4,6 +4,7 @@ on:
     tags: ["v*"]
 permissions:
   contents: write
+  packages: write
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -41,3 +42,22 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" out/* --title "Relay ${GITHUB_REF_NAME#v}" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
           fi
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build for Intel and Arm, and push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 --target api --push \
+            --annotation "index:org.opencontainers.image.source=https://github.com/amgazal/relay-queue" \
+            --annotation "index:org.opencontainers.image.description=A background job queue on PostgreSQL: API and admin tool" \
+            --annotation "index:org.opencontainers.image.licenses=MIT" \
+            -t "ghcr.io/amgazal/relay:$version" -t "ghcr.io/amgazal/relay:${version%%.*}" -t ghcr.io/amgazal/relay:latest .

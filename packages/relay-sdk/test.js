@@ -47,6 +47,9 @@ test("wire contract, errors, aborts and explicit replays",async()=>{
     for(const [s,kind] of [[403,"authorization"],[401,"authentication"],[429,"rate_limit"],[400,"validation"],[503,"api"]]){
       status=s;reply="private-fixture";await assert.rejects(client.get(id),e=>e instanceof RelayError && e.kind===kind && !e.message.includes(reply));
     }
+    status=400;reply=JSON.stringify({error:{code:"INVALID",message:"Use a predecessor job UUID."}});
+    await assert.rejects(client.get(id),/validation\): Use a predecessor job UUID/);
+    assert.throws(()=>new RelayClient({baseUrl:"http://example.com",apiKey:"x"}),/use an https URL/);
     status=200;
     for(reply of ["{","{}"]) await assert.rejects(client.get(id),{kind:"protocol"});
     hang=true;
