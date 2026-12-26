@@ -8,6 +8,7 @@
 - `relay-admin migrate` and `RELAY_AUTO_MIGRATE` apply the schema without `psql`. `relay-admin setup` creates an application and its key in one step.
 - `quickstart.yaml` runs Relay with one command.
 - The API now recovers expired claims itself, so a deployment without the Go worker is complete.
+- The console and the sample report app pass automated WCAG 2.2 checks at desktop and phone widths, up to AAA contrast, with 44-pixel controls, visible focus everywhere and no motion.
 - Released under the MIT license.
 
 **Changed:** applications can submit any job type, where only built-in types were accepted before. The Go worker now leaves types it doesn't know in the queue instead of failing them.
