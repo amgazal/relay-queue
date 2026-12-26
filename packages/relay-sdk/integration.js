@@ -34,6 +34,17 @@ test("a worker runs, retries, gives up and stops cleanly",{timeout:40000},async(
   assert.equal((await client.get(last.id)).status,"succeeded");
 });
 
+test("a batch is kept whole and can be sent again",async()=>{
+  const jobs=Array.from({length:120},(_,i)=>({type:kind+".batch",payload:i,idempotency_key:kind+"-"+i}));
+  const first=await client.submitMany(jobs);
+  assert.ok(first.every(j=>j.created));
+  const again=await client.submitMany(jobs);
+  assert.deepEqual(again.map(j=>[j.id,j.created]),first.map(j=>[j.id,false]));
+  await assert.rejects(client.submitMany([{type:kind+".lost",payload:1},{type:"",payload:1}]),{kind:"validation",message:/jobs\[1\]/});
+  assert.equal((await client.list({type:kind+".lost"})).jobs.length,0);
+  await Promise.all(first.map(j=>client.cancel(j.id)));
+});
+
 test("a long handler keeps its lease",{timeout:20000},async()=>{
   const worker=new RelayWorker(client,{[kind+".long"]:async(_,{signal})=>{await sleep(7000);assert.equal(signal.aborted,false);return "kept";}},{leaseSeconds:5});
   const done=worker.run();

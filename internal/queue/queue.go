@@ -117,20 +117,10 @@ func (q *Queue) Submit(ctx context.Context, s Submission, delay int32, limit int
 		if err == nil && !permitted {
 			return ErrPolicy
 		}
-		if err == nil && budget == 0 {
-			return nil
-		}
 		if err != nil {
 			return err
 		}
-		var exceeded bool
-		// This statement starts after the application lock is acquired. Its stable
-		// cutoff lets the ownership/time index exclude older retained jobs.
-		err = tx.QueryRow(ctx, "SELECT count(*)>$2 FROM jobs WHERE application_id=$1 AND created_at>=statement_timestamp()-interval '1 minute'", application.ID(ctx), budget).Scan(&exceeded)
-		if exceeded {
-			return ErrCapacity
-		}
-		return err
+		return checkBudget(ctx, tx, application.ID(ctx), budget)
 	})
 	if errors.Is(err, ErrConflict) {
 		q.Metrics.Conflicts.Inc()
@@ -161,14 +151,29 @@ func lockPolicy(ctx context.Context, tx pgx.Tx, owner string, priority int32, qu
 	return budget, permitted, err
 }
 
-// SubmitTx submits within the caller's READ COMMITTED transaction. Roll back on error.
-func SubmitTx(ctx context.Context, tx pgx.Tx, s Submission, delay int32, limit int) (Job, bool, error) {
-	if delay < 0 || limit < 0 || (s.ScheduledAt != nil && delay != 0) {
-		return Job{}, false, ErrInvalid
+// checkBudget counts the last minute's submissions. It starts after the
+// application lock is held, and its stable cutoff lets the ownership/time index
+// skip older jobs.
+func checkBudget(ctx context.Context, tx pgx.Tx, owner string, budget int) error {
+	if budget == 0 {
+		return nil
 	}
+	var exceeded bool
+	err := tx.QueryRow(ctx, "SELECT count(*)>$2 FROM jobs WHERE application_id=$1 AND created_at>=statement_timestamp()-interval '1 minute'", owner, budget).Scan(&exceeded)
+	if err == nil && exceeded {
+		return ErrCapacity
+	}
+	return err
+}
 
-	if strings.TrimSpace(s.Kind) == "" || !json.Valid(s.Payload) || s.MaxAttempts < 0 || (s.IdempotencyKey != nil && strings.TrimSpace(*s.IdempotencyKey) == "") {
-		return Job{}, false, ErrInvalid
+const insertJob = `INSERT INTO jobs AS j(kind,payload,priority,requested_at,available_at,max_attempts,idempotency_key,delay_seconds,application_id,queue_name,retry_initial_seconds,retry_max_seconds,predecessor_id)
+ VALUES($1,$2,$3,$4,coalesce($4,now()+$7::integer * interval '1 second'),$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(application_id,idempotency_key) DO NOTHING RETURNING ` + fields
+
+// arguments fills in defaults and returns the values insertJob expects.
+func (s Submission) arguments(owner string, delay int32) ([]any, error) {
+	if delay < 0 || (s.ScheduledAt != nil && delay != 0) ||
+		strings.TrimSpace(s.Kind) == "" || !json.Valid(s.Payload) || s.MaxAttempts < 0 || (s.IdempotencyKey != nil && strings.TrimSpace(*s.IdempotencyKey) == "") {
+		return nil, ErrInvalid
 	}
 	if s.RetryInitial == 0 {
 		s.RetryInitial = 1
@@ -177,35 +182,51 @@ func SubmitTx(ctx context.Context, tx pgx.Tx, s Submission, delay int32, limit i
 		s.RetryMax = 300
 	}
 	if s.RetryInitial < 1 || s.RetryMax < s.RetryInitial || s.RetryMax > 3600 {
-		return Job{}, false, ErrInvalid
+		return nil, ErrInvalid
 	}
 	if s.MaxAttempts == 0 {
 		s.MaxAttempts = 5
 	}
-	var j Job
-
-	if err := admissionLock(ctx, tx, limit); err != nil {
-		return Job{}, false, err
-	}
 	if s.Queue == "" {
 		s.Queue = "default"
 	}
-	args := []any{s.Kind, s.Payload, s.Priority, s.ScheduledAt, s.MaxAttempts, s.IdempotencyKey, delay, application.ID(ctx), s.Queue, s.RetryInitial, s.RetryMax, s.Predecessor}
-	err := tx.QueryRow(ctx, `INSERT INTO jobs AS j(kind,payload,priority,requested_at,available_at,max_attempts,idempotency_key,delay_seconds,application_id,queue_name,retry_initial_seconds,retry_max_seconds,predecessor_id)
- VALUES($1,$2,$3,$4,coalesce($4,now()+$7::integer * interval '1 second'),$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(application_id,idempotency_key) DO NOTHING RETURNING `+fields, args...).Scan(j.columns()...)
+	return []any{s.Kind, s.Payload, s.Priority, s.ScheduledAt, s.MaxAttempts, s.IdempotencyKey, delay, owner, s.Queue, s.RetryInitial, s.RetryMax, s.Predecessor}, nil
+}
+
+// replay finds the job a repeated key already names. A fresh READ COMMITTED
+// snapshot sees the winning insert after a concurrent conflict.
+func replay(ctx context.Context, tx pgx.Tx, args []any) (Job, error) {
+	var j Job
+	var same bool
+	err := tx.QueryRow(ctx, `SELECT `+fields+`,kind=$1 AND payload=$2 AND priority=$3 AND requested_at IS NOT DISTINCT FROM $4 AND coalesce(original_max_attempts,max_attempts)=$5 AND delay_seconds=$7 AND queue_name=$9 AND retry_initial_seconds=$10 AND retry_max_seconds=$11 AND predecessor_id IS NOT DISTINCT FROM $12::uuid
+ FROM jobs j WHERE idempotency_key=$6 AND application_id=$8`, args...).Scan(append(j.columns(), &same)...)
+	if err == nil && !same {
+		return Job{}, ErrConflict
+	}
+	return j, err
+}
+
+// SubmitTx submits within the caller's READ COMMITTED transaction. Roll back on error.
+func SubmitTx(ctx context.Context, tx pgx.Tx, s Submission, delay int32, limit int) (Job, bool, error) {
+	if limit < 0 {
+		return Job{}, false, ErrInvalid
+	}
+	args, err := s.arguments(application.ID(ctx), delay)
+	if err != nil {
+		return Job{}, false, err
+	}
+	if err := admissionLock(ctx, tx, limit); err != nil {
+		return Job{}, false, err
+	}
+	var j Job
+	err = tx.QueryRow(ctx, insertJob, args...).Scan(j.columns()...)
 	if err == nil {
 		return j, true, checkCapacity(ctx, tx, limit)
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Job{}, false, err
 	}
-	// A fresh READ COMMITTED snapshot sees the winning insert after a concurrent conflict.
-	var same bool
-	err = tx.QueryRow(ctx, `SELECT `+fields+`,kind=$1 AND payload=$2 AND priority=$3 AND requested_at IS NOT DISTINCT FROM $4 AND coalesce(original_max_attempts,max_attempts)=$5 AND delay_seconds=$7 AND queue_name=$9 AND retry_initial_seconds=$10 AND retry_max_seconds=$11 AND predecessor_id IS NOT DISTINCT FROM $12::uuid
- FROM jobs j WHERE idempotency_key=$6 AND application_id=$8`, args...).Scan(append(j.columns(), &same)...)
-	if err == nil && !same {
-		return Job{}, false, ErrConflict
-	}
+	j, err = replay(ctx, tx, args)
 	return j, false, err
 }
 

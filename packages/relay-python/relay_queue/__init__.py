@@ -74,6 +74,11 @@ class Relay:
         retry_initial_seconds, retry_max_seconds, idempotency_key, predecessor_id."""
         return self.request("POST", "/v1/jobs", {"type": type, "payload": payload, **options})
 
+    def submit_many(self, jobs: Iterable[Mapping[str, Any]]) -> list[dict]:
+        """Submit up to 500 jobs in one request. All are kept or none are, and
+        results are in the order given. Each job has type, payload and submit's options."""
+        return self.request("POST", "/v1/jobs/batch", {"jobs": list(jobs)})["jobs"]
+
     def submit_workflow(self, name: str, jobs: Iterable[Mapping[str, Any]], *, idempotency_key: str | None = None) -> dict:
         body: dict[str, Any] = {"name": name, "jobs": list(jobs)}
         if idempotency_key:

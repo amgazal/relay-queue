@@ -31,6 +31,16 @@ Example creation response (201):
 
 The Location header points to the job. Identical replays receive HTTP 200 and current metadata. Changing a submission parameter with the same key returns 409. The original relative delay and original attempt budget are used for comparison across retries.
 
+## Submit many jobs at once
+
+`POST /v1/jobs/batch` accepts `{"jobs": [...]}` with 1 to 500 jobs, in the same format as a single submission but without `predecessor_id`. To link jobs, submit a [workflow](WORKFLOWS.md).
+
+- **All or nothing.** The jobs share one transaction. If one is invalid, conflicts with an earlier key or goes over a limit, none are kept. A 400 names the first job at fault, such as `jobs[3]`.
+- **Safe to send again.** With idempotency keys, a repeated batch returns the original jobs.
+- **Answers in order.** `{"jobs": [...], "created": 2}`. Each job has `created`, false if its key already named a job. The status is 201 if anything was created and 200 if not.
+
+The whole request still has to fit in 1 MiB.
+
 ## Inspect and list
 
 `GET /v1/jobs/{id}` takes a UUID. Returns 200 with the same public fields as submission, plus `created_at`, and optional `completed_at` (successful completion) and `last_error` (most recent recorded handler error). The scheduled time is a lower bound on eligibility and can move after failure. The API omits payload, worker identity, and ownership token. Handler authors should keep credentials and private payload data out of error messages.
@@ -56,7 +66,7 @@ Send an empty body. Both return the updated job detail on success (200), 404 for
 
 `GET /v1/stats` returns application-scoped counts for all five states, queue_depth (all queued jobs including delayed jobs), running and dead counts, oldest_queued_age_seconds (since creation, null if empty), and completions_last_60s (successful completions during the trailing minute). All metrics come from a single database snapshot.
 
-`GET /healthz` returns 200 with `{"status":"alive"}`. `GET /readyz` returns 200 with `{"status":"ready"}` when the PostgreSQL session is writable, the migration ledger matches versions 1–11 and core relations resolve. Failure or a timeout after one second returns 503. Both probes are public.
+`GET /healthz` returns 200 with `{"status":"alive"}`. `GET /readyz` returns 200 with `{"status":"ready"}` when the PostgreSQL session is writable, the migration ledger matches versions 1–12 and core relations resolve. Failure or a timeout after one second returns 503. Both probes are public.
 
 ## Admission and errors
 

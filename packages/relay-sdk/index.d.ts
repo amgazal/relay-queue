@@ -22,6 +22,8 @@ export class RelayError extends Error {
 export class RelayClient {
   constructor(options:{baseUrl:string;apiKey:string;timeoutMs?:number;/** Permit plain HTTP to a private network name, such as a Compose service. */allowInsecureHttp?:boolean});
   submit(input:Submission,signal?:AbortSignal):Promise<Job>;
+  /** Up to 500 jobs in one request. All are kept or none are, and results are in the order given. */
+  submitMany(jobs:Omit<Submission,"predecessor_id">[],signal?:AbortSignal):Promise<(Job & {created:boolean})[]>;
   get(id:string,signal?:AbortSignal):Promise<Job>;
   cancel(id:string,signal?:AbortSignal):Promise<Job>;
   retry(id:string,signal?:AbortSignal):Promise<Job>;

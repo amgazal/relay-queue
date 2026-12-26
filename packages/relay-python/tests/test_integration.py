@@ -65,6 +65,15 @@ class WorkerTest(unittest.TestCase):
         done = relay.wait(relay.submit(f"{KIND}.long", {})["id"])
         self.assertEqual((done["status"], done["attempt_count"], done["result"]), ("succeeded", 1, False))
 
+    def test_batch(self):
+        jobs = [{"type": f"{KIND}.batch", "payload": i, "idempotency_key": f"{KIND}-{i}"} for i in range(50)]
+        first = relay.submit_many(jobs)
+        self.assertTrue(all(job["created"] for job in first))
+        self.assertEqual([job["id"] for job in relay.submit_many(jobs)], [job["id"] for job in first])
+        with self.assertRaises(RelayError) as caught:
+            relay.submit_many([*jobs, {"type": f"{KIND}.batch"}])
+        self.assertIn("jobs[50]", str(caught.exception))
+
     def test_errors(self):
         with self.assertRaises(RelayError) as caught:
             relay.submit("", {})

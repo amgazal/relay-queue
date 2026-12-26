@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Relay application API",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "description": "Bearer scopes ownership. 1 MiB JSON bodies. Admission limits include recent jobs per application, separate enabled and rolling schedule creation ceilings, and a global active limit. Execution is at least once. Deduplicate effects by stable event ID."
   },
   "servers": [
@@ -298,6 +298,123 @@
             }
           }
         ]
+      }
+    },
+    "/v1/jobs/batch": {
+      "post": {
+        "summary": "Submit 1 to 500 jobs in one transaction. All are kept or none are. Results are in request order.",
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Check field types, dates, UUIDs or pagination.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Supply a valid active application bearer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting key or invalid transition.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body exceeds 1 MiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Admission budget exhausted. Back off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable. Reconcile ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Queue or priority exceeds operator policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchSubmission"
+              }
+            }
+          }
+        }
       }
     },
     "/v1/jobs/{id}": {
@@ -4048,6 +4165,148 @@
             }
           }
         }
+      },
+      "BatchSubmission": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "description": "Nonblank, up to 128 UTF-8 bytes. Use registered handlers only."
+                },
+                "payload": {},
+                "queue": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+                  "default": "default"
+                },
+                "priority": {
+                  "type": "integer",
+                  "minimum": -1000,
+                  "maximum": 1000,
+                  "default": 0
+                },
+                "max_attempts": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000,
+                  "default": 5
+                },
+                "retry_initial_seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600,
+                  "default": 1
+                },
+                "retry_max_seconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600,
+                  "default": 300
+                },
+                "delay_seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 31536000,
+                  "default": 0
+                },
+                "idempotency_key": {
+                  "type": "string",
+                  "description": "Nonblank, up to 256 bytes. Unique within application."
+                }
+              },
+              "required": [
+                "type",
+                "payload"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "jobs"
+        ],
+        "additionalProperties": false
+      },
+      "Batch": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Nonblank, up to 128 UTF-8 bytes. Use registered handlers only."
+                },
+                "queue": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+                  "default": "default"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "succeeded",
+                    "dead",
+                    "cancelled"
+                  ]
+                },
+                "priority": {
+                  "type": "integer",
+                  "minimum": -1000,
+                  "maximum": 1000,
+                  "default": 0
+                },
+                "attempt_count": {
+                  "type": "integer"
+                },
+                "max_attempts": {
+                  "type": "integer"
+                },
+                "scheduled_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "created": {
+                  "type": "boolean",
+                  "description": "False when the idempotency key already named this job."
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "queue",
+                "status",
+                "priority",
+                "attempt_count",
+                "max_attempts",
+                "scheduled_at",
+                "created"
+              ]
+            }
+          },
+          "created": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jobs",
+          "created"
+        ]
       }
     },
     "securitySchemes": {

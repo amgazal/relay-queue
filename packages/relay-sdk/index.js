@@ -80,6 +80,12 @@ export class RelayClient {
   }
 
   async submit(input, signal) { return job(await this.#request("POST","/v1/jobs",input,signal)); }
+  /** Up to 500 jobs in one request. All are kept or none are, and results are in the order given. */
+  async submitMany(jobs, signal) {
+    const page = await this.#request("POST","/v1/jobs/batch",{jobs},signal);
+    if (!record(page) || !Array.isArray(page.jobs) || page.jobs.length !== jobs.length) throw new RelayError("protocol");
+    return page.jobs.map(job);
+  }
   async get(id, signal) { return job(await this.#request("GET",path(id),undefined,signal)); }
   async cancel(id, signal) { return job(await this.#request("POST",path(id)+"/cancel",undefined,signal)); }
   async retry(id, signal) { return job(await this.#request("POST",path(id)+"/retry",undefined,signal)); }

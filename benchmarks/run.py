@@ -81,10 +81,10 @@ class Lab:
         self.dc("up", "-d", "--wait", "--scale", f"worker={n}", "worker")
         self.base = "http://" + self.dc("port", "api", "8080")
 
-    def load(self, prefix, n, kind, rate=0, seconds=0):
+    def load(self, prefix, n, kind, rate=0, seconds=0, batch=0):
         args = ["docker", "run", "--rm", "--network", self.project+"_default",
                 "-v", str(ROOT/"benchmarks/load.js")+":/load.js:ro"]
-        extra = dict(COUNT=str(n), PREFIX=prefix, KIND=kind, RATE=str(rate), SECONDS=str(seconds))
+        extra = dict(COUNT=str(n), PREFIX=prefix, KIND=kind, RATE=str(rate), SECONDS=str(seconds), BATCH=str(batch))
         for key in [*extra, "RELAY_API_KEY"]:
             args.extend(["-e", key])
         p = subprocess.run(args+[K6, "run", "--quiet", "--log-output=stdout", "--log-format=raw",
@@ -200,7 +200,7 @@ def measured(lab, mode, replicas, n, idx, rate, seconds, ledger_dir=None):
             return [{k: sample[k] for k in ("Name","CPUPerc","MemUsage")} for sample in map(json.loads,lines.splitlines())]
         stats=executor.submit(resources)
         try:
-            rows=lab.load(prefix,n,kind,rate,seconds)
+            rows=lab.load(prefix,n,kind,rate,seconds,100 if mode=="batch" else 0)
             ids={r[2] for r in rows if r[1]==201}|control
             n=len(ids)-len(control)
             if ledger_dir is not None:
@@ -250,7 +250,7 @@ def measured(lab, mode, replicas, n, idx, rate, seconds, ledger_dir=None):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("mode",choices=["chaos","scale","api","sustained","webhook","all"])
+    parser.add_argument("mode",choices=["chaos","scale","api","batch","sustained","webhook","all"])
     parser.add_argument("--jobs",type=int,default=2000)
     parser.add_argument("--chaos-jobs",type=int,default=10000)
     parser.add_argument("--repeats",type=int,default=3)

@@ -32,6 +32,8 @@ jobs:
             (cd ../first && python3 benchmarks/run.py api --repeats 3 --jobs 5000 --output "$out/first-api$round.json")
             python3 benchmarks/run.py api --repeats 3 --jobs 5000 --output "$out/current-api$round.json"
           done
+      - name: The same bursts, 100 jobs to a request
+        run: python3 benchmarks/run.py batch --repeats 5 --jobs 5000 --output "$RUNNER_TEMP/out/current-batch.json"
       - name: Crash test, 10,000 jobs
         run: python3 benchmarks/run.py chaos --chaos-jobs 10000 --output "$RUNNER_TEMP/out/current-chaos.json"
       - name: Ten minutes of steady work

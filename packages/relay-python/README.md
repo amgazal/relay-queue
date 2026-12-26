@@ -13,6 +13,7 @@ def build(payload, job):
     return {"rows": len(payload["ids"])}
 
 relay.submit("report.build", {"ids": [1, 2, 3]}, idempotency_key="report-1")
+relay.submit_many([{"type": "report.build", "payload": {"ids": [i]}} for i in range(200)])  # one request, all or none
 worker.run()
 ```
 

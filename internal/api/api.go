@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/amgazal/relay-queue/internal/application"
 	"github.com/amgazal/relay-queue/internal/database"
 	"github.com/amgazal/relay-queue/internal/metrics"
@@ -132,6 +133,7 @@ func WithPolicy(pool *pgxpool.Pool, key string, limit int, log *slog.Logger, m *
 	handle("GET /v1/schedules/{id}", s.schedule)
 	handle("DELETE /v1/schedules/{id}", s.schedule)
 	handle("POST /v1/jobs", s.submit)
+	handle("POST /v1/jobs/batch", s.submitBatch)
 	handle("GET /v1/jobs", s.list)
 	handle("GET /v1/jobs/{id}", s.job)
 	handle("POST /v1/jobs/{id}/cancel", s.job)
@@ -323,7 +325,7 @@ func (s server) submit(w http.ResponseWriter, r *http.Request) {
 		bad(w, "Use a predecessor job UUID.")
 		return
 	}
-	j, created, err := s.q.Submit(r.Context(), queue.Submission{Predecessor: input.Predecessor, RetryInitial: input.Initial, RetryMax: input.Ceiling, Queue: input.Queue, Kind: input.Type, Payload: input.Payload, Priority: input.Priority, MaxAttempts: input.Max, IdempotencyKey: input.Key}, input.Delay, s.limit)
+	j, created, err := s.q.Submit(r.Context(), input.job(), input.Delay, s.limit)
 	if err != nil {
 		dbError(w, err)
 		return
@@ -333,12 +335,60 @@ func (s server) submit(w http.ResponseWriter, r *http.Request) {
 		code = 201
 	}
 	w.Header().Set("Location", "/v1/jobs/"+j.ID)
-	response := map[string]any{"id": j.ID, "queue": j.Queue, "type": j.Kind, "status": j.State, "priority": j.Priority, "attempt_count": j.AttemptCount, "max_attempts": j.MaxAttempts, "scheduled_at": j.AvailableAt}
+	response := summary(j)
 	if input.Predecessor != nil {
 		response["predecessor_id"] = strings.ToLower(*input.Predecessor)
 	}
 	write(w, code, response)
 }
+
+func (s submission) job() queue.Submission {
+	return queue.Submission{Predecessor: s.Predecessor, RetryInitial: s.Initial, RetryMax: s.Ceiling, Queue: s.Queue, Kind: s.Type, Payload: s.Payload, Priority: s.Priority, MaxAttempts: s.Max, IdempotencyKey: s.Key}
+}
+
+func summary(j queue.Job) map[string]any {
+	return map[string]any{"id": j.ID, "queue": j.Queue, "type": j.Kind, "status": j.State, "priority": j.Priority, "attempt_count": j.AttemptCount, "max_attempts": j.MaxAttempts, "scheduled_at": j.AvailableAt}
+}
+
+// submitBatch accepts up to 500 jobs and keeps all of them or none.
+func (s server) submitBatch(w http.ResponseWriter, r *http.Request) {
+	data, ok := readBody(w, r)
+	if !ok {
+		return
+	}
+	var jobs []json.RawMessage
+	if !decodeFields(data, map[string]any{"jobs": &jobs}) || len(jobs) == 0 || len(jobs) > queue.MaxBatch {
+		bad(w, fmt.Sprintf("Send {\"jobs\": [...]} with 1 to %d jobs.", queue.MaxBatch))
+		return
+	}
+	items := make([]queue.BatchItem, len(jobs))
+	for i, raw := range jobs {
+		input := defaults()
+		fields := input.common()
+		fields["idempotency_key"] = &input.Key
+		if !decodeFields(raw, fields) || !input.valid() || !validKey(input.Key) || !s.allowedKind(input.Type) {
+			bad(w, fmt.Sprintf("jobs[%d]: check type, payload, queue and numeric limits. To link jobs, use a workflow. Nothing was submitted.", i))
+			return
+		}
+		items[i] = queue.BatchItem{Submission: input.job(), Delay: input.Delay}
+	}
+	results, err := s.q.SubmitBatch(r.Context(), items, s.limit)
+	if err != nil {
+		dbError(w, err)
+		return
+	}
+	code, created := http.StatusOK, 0
+	out := make([]map[string]any, len(results))
+	for i, result := range results {
+		out[i] = summary(result.Job)
+		out[i]["created"] = result.Created
+		if result.Created {
+			code, created = http.StatusCreated, created+1
+		}
+	}
+	write(w, code, map[string]any{"jobs": out, "created": created})
+}
+
 func uuid(s string) bool {
 	var u pgtype.UUID
 	return len(s) == 36 && s[8] == '-' && s[13] == '-' && s[18] == '-' && s[23] == '-' && u.Scan(s) == nil
