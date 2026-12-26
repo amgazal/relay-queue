@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+- **Much shorter waits in a burst.** Every claim and submission used to lock its application's row until the change was on disk, so one application's jobs started in single file. They now share the row unless there's a limit to count against. With 5,000 jobs sent as fast as possible, the median job went from waiting 2.2 seconds to under 20 ms. Limits are still exact. (Migration 012)
+- A [benchmark](.github/workflows/benchmark.yml) now runs the first version and the current one on the same machine whenever the queue changes. It's how this was found. Completed jobs per second are still about a third lower than in the first version. [Results](docs/BENCHMARKS.md#version-12-against-the-first-version)
+
+**Upgrading:** migration 012 replaces one function and doesn't touch your data. As with any new migration, processes from an older version report that they aren't ready once it has run, so replace them together.
+
 ## 1.1.0
 
 - **Ready-made images.** `ghcr.io/amgazal/relay` holds the API and the admin tool for Intel and Arm, so trying Relay no longer needs a checkout or a build.

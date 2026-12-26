@@ -1,6 +1,37 @@
 # Relay reliability and performance measurements
 
-## Executive summary
+## Version 1.2 against the first version
+
+The numbers further down were measured in November on the first version. In December the same test ran on GitHub's machines with both versions taking turns: three rounds of three bursts each, 5,000 jobs per burst, 16 clients, four workers with four slots. [The workflow](../.github/workflows/benchmark.yml) can be run by anyone.
+
+Medians of nine bursts:
+
+| Machine | Version | Completed/s | Submitted/s | Median wait to finish | Slowest 1% |
+| --- | --- | ---: | ---: | ---: | ---: |
+| EPYC 9V74 | First | 872 | 873 | 18 ms | 35 ms |
+| EPYC 9V74 | 1.1 | **514** | 681 | **2,213 ms** | 2,898 ms |
+| EPYC 7763 | First | 816 | 818 | 19 ms | 36 ms |
+| EPYC 7763 | 1.2 | 557 | 558 | 19 ms | 41 ms |
+| Xeon 8573C | First | 1,239 | 1,241 | 12 ms | 31 ms |
+| Xeon 8573C | 1.2 | 811 | 811 | 13 ms | 30 ms |
+
+GitHub gives each run whatever machine is free, so compare within a machine, not between them.
+
+**What was wrong in 1.1.** A trigger took an exclusive lock on the application's row for every claim, and held it until the commit was on disk. Only one of the 16 slots could start a job at a time, so workers fell behind and a queue built up. Submissions took the same lock. That order is needed to count against a limit, and most applications don't have one.
+
+**What changed.** Without a limit, claims and submissions now share the row. A policy change still waits for claims already under way. With a limit, nothing changed.
+
+**What's still slower.** Workers keep up again, but submitting a job costs more than it did, because Relay now checks keys, policy and dependencies and keeps more indexes. That's worth about a third of the burst rate.
+
+**A longer run.** 1.2 took 200 new jobs a second for ten minutes, each 50 ms long. All 120,000 finished, Half were done within 54 ms and 99% within 57 ms. On the other machine this step stopped before reporting, because the load generator skipped a late iteration and the script expected an exact count. No request failed, and the script now counts what was sent.
+
+**The crash test.** Run once on each of the three machines. Each time all 10,003 jobs were accounted for: 10,002 finished, and one had been set up to fail.
+
+[Before the fix](../benchmarks/v1.2/before.json) · [After, EPYC](../benchmarks/v1.2/after-epyc.json) · [After, Xeon](../benchmarks/v1.2/after-xeon.json)
+
+## The first version, November
+
+### Executive summary
 
 In the local 10,000-job failure workload, Relay accounted for all **10,003 accepted jobs**, including three control jobs. **10,002 succeeded and one intentionally reached dead**. After SIGKILL, PostgreSQL recorded 13 expired attempts. The signed webhook was accepted twice and produced one durable receiver effect.
 

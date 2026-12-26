@@ -45,7 +45,7 @@ The first try fails on purpose. A moment later the second one works. The [worker
 | Time from submitting a job to a worker starting it | About 2 ms, down from 119 ms before workers were woken by the database (local medians). [Measurements](docs/WORKFLOWS.md#wake-ups) |
 | Capped one busy application to protect a quiet one | The quiet one's p95 wait fell from 2,042 to 468 ms, and total throughput fell 27%. [Trade-offs](docs/PHASE15.md) |
 
-These ran on one laptop, so compare them with each other and not with another system's numbers.
+These ran on small test machines, so compare them with each other and not with another system's numbers.
 
 ## What it does
 
@@ -81,15 +81,17 @@ The quick start key is public and works only from your own machine. For anything
 
 ## Throughput
 
-Measured before workflows and remote workers were added. Local Apple M1, eight Docker CPUs, PostgreSQL 17.12. Each figure below is the median of three 2,000-job bursts; each worker had four execution slots.
+| Test | Result |
+| --- | ---: |
+| 200 jobs a second for ten minutes, each taking 50 ms | All 120,000 finished. 99% were done within 58 ms |
+| 5,000 jobs sent as fast as possible, nine times | 557 a second, median wait 19 ms |
+| The same burst on the first version, same machine | 816 a second, median wait 19 ms |
 
-| Workload | Workers | Completed jobs/s | Enqueue p99 | End-to-end p99 |
-| --- | ---: | ---: | ---: | ---: |
-| API burst with no-op handler | 4 | 1,466 | 24.52 ms | 398 ms |
-| Signed HTTPS webhook with durable receiver write | 4 | 935 | 28.90 ms | 804 ms |
-| No-op worker-scaling burst | 8 | 1,346 | 27.66 ms | 60.85 ms |
+Version 1.2, four workers with four slots each, on a shared four-CPU GitHub machine that also ran PostgreSQL and the load generator. The current version does more for every job, such as checking keys, limits and dependencies, and it costs about a third of the burst rate. [Methods and every run](docs/BENCHMARKS.md)
 
-Admission rate counts new jobs; completion throughput includes drain time. The eight-worker result belongs to a separate scaling series. Hardware, run order, sustained-load results, and variability are documented with the [methodology](docs/BENCHMARKS.md) and [saved measurements](benchmarks/results.json).
+## Why I built it
+
+I first thought about building a service that delivers webhooks. I chose the job queue underneath one because it would teach me more about how systems fail, and kept webhooks as one of the jobs it runs. I left out Kafka, Kubernetes and microservices on purpose. I wanted depth, not a list of names.
 
 ## Work on it
 
@@ -109,4 +111,4 @@ CI also runs the JavaScript and Python clients against a real server and kills c
 
 I built Relay in phases and wrote down what I tried, measured and threw out in each one: [mixed applications](docs/PHASE10.md), [roles and retention](docs/PHASE11.md), [deployment and restore drills](docs/PHASE12.md), [per-application limits](docs/PHASE15.md), [job dependencies](docs/PHASE16.md) and [recovery](docs/PHASE17.md).
 
-[Resolve](https://github.com/amgazal/Resolve), an IT help desk, runs on Relay. [MIT license](LICENSE).
+[Resolve](https://github.com/amgazal/Resolve), an IT help desk, runs on Relay. Made by [Abdallah Gazal](https://amgazal.com/projects/relay/) with help from Claude, an AI assistant. [MIT license](LICENSE).

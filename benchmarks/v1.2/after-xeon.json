@@ -1,0 +1,158 @@
+[
+ {
+  "version": "current",
+  "workload": "api",
+  "jobs": 5000,
+  "trials": 9,
+  "completed_per_second": [
+   810.69,
+   672.5,
+   852.36
+  ],
+  "admitted_per_second": [
+   811.47,
+   673.45,
+   852.81
+  ],
+  "enqueue_p50_ms": [
+   16.55,
+   15.93,
+   20.12
+  ],
+  "enqueue_p99_ms": [
+   33.36,
+   26.45,
+   42.56
+  ],
+  "end_to_end_p50_ms": [
+   13.01,
+   12.42,
+   15.98
+  ],
+  "end_to_end_p95_ms": [
+   21.7,
+   18.99,
+   27.54
+  ],
+  "end_to_end_p99_ms": [
+   29.69,
+   23.52,
+   38.73
+  ],
+  "drain_s": [
+   0.01,
+   0.01,
+   0.02
+  ],
+  "accepted": 45000,
+  "succeeded": 45000,
+  "dead": 0,
+  "expired": 0,
+  "http_rejections": 0,
+  "peak_queued": 8.0
+ },
+ {
+  "version": "current",
+  "workload": "chaos",
+  "jobs": 10000,
+  "trials": 1,
+  "completed_per_second": [
+   474.64,
+   474.64,
+   474.64
+  ],
+  "admitted_per_second": [
+   2016.18,
+   2016.18,
+   2016.18
+  ],
+  "enqueue_p50_ms": [
+   6.65,
+   6.65,
+   6.65
+  ],
+  "enqueue_p99_ms": [
+   9.98,
+   9.98,
+   9.98
+  ],
+  "end_to_end_p50_ms": [
+   9700.35,
+   9700.35,
+   9700.35
+  ],
+  "end_to_end_p95_ms": [
+   10574.0,
+   10574.0,
+   10574.0
+  ],
+  "end_to_end_p99_ms": [
+   10624.94,
+   10624.94,
+   10624.94
+  ],
+  "drain_s": [
+   11.64,
+   11.64,
+   11.64
+  ],
+  "accepted": 10003,
+  "succeeded": 10002,
+  "dead": 1,
+  "expired": 12,
+  "http_rejections": 0,
+  "peak_queued": 0
+ },
+ {
+  "version": "first",
+  "workload": "api",
+  "jobs": 5000,
+  "trials": 9,
+  "completed_per_second": [
+   1239.22,
+   1156.14,
+   1255.31
+  ],
+  "admitted_per_second": [
+   1241.23,
+   1157.17,
+   1256.38
+  ],
+  "enqueue_p50_ms": [
+   10.86,
+   10.77,
+   10.98
+  ],
+  "enqueue_p99_ms": [
+   19.5,
+   17.89,
+   30.23
+  ],
+  "end_to_end_p50_ms": [
+   12.43,
+   12.1,
+   12.87
+  ],
+  "end_to_end_p95_ms": [
+   21.5,
+   18.37,
+   40.18
+  ],
+  "end_to_end_p99_ms": [
+   31.43,
+   21.97,
+   48.33
+  ],
+  "drain_s": [
+   0.01,
+   0.01,
+   0.01
+  ],
+  "accepted": 45000,
+  "succeeded": 45000,
+  "dead": 0,
+  "expired": 0,
+  "http_rejections": 0,
+  "peak_queued": 10.0
+ }
+]
