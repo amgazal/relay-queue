@@ -112,7 +112,7 @@ func (q *Queue) Submit(ctx context.Context, s Submission, delay int32, limit int
 		var budget int
 		var permitted bool
 		locking := time.Now()
-		err = tx.QueryRow(ctx, "SELECT submissions_per_minute, $2<=max_priority AND (cardinality(allowed_queues)=0 OR $3=ANY(allowed_queues)) FROM applications WHERE id=$1 FOR NO KEY UPDATE", application.ID(ctx), j.Priority, j.Queue).Scan(&budget, &permitted)
+		budget, permitted, err = lockPolicy(ctx, tx, application.ID(ctx), j.Priority, []string{j.Queue})
 		q.Metrics.PolicyTime.Observe(time.Since(locking).Seconds())
 		if err == nil && !permitted {
 			return ErrPolicy
@@ -142,6 +142,23 @@ func (q *Queue) Submit(ctx context.Context, s Submission, delay int32, limit int
 		q.Metrics.Submitted.Inc()
 	}
 	return j, created, nil
+}
+
+// lockPolicy returns an application's submission budget and whether it may use
+// this priority and these queues. A budget needs an exact count, so those
+// submissions take turns. Without one they only share the row, which still
+// orders them against a policy change. A budget that arrives between the two
+// statements is applied, without the turn-taking, to the few already waiting.
+func lockPolicy(ctx context.Context, tx pgx.Tx, owner string, priority int32, queues []string) (budget int, permitted bool, err error) {
+	if err = tx.QueryRow(ctx, "SELECT submissions_per_minute FROM applications WHERE id=$1", owner).Scan(&budget); err != nil {
+		return 0, false, err
+	}
+	lock := "FOR SHARE"
+	if budget > 0 {
+		lock = "FOR NO KEY UPDATE"
+	}
+	err = tx.QueryRow(ctx, "SELECT submissions_per_minute, $2<=max_priority AND (cardinality(allowed_queues)=0 OR $3::text[]<@allowed_queues) FROM applications WHERE id=$1 "+lock, owner, priority, queues).Scan(&budget, &permitted)
+	return budget, permitted, err
 }
 
 // SubmitTx submits within the caller's READ COMMITTED transaction. Roll back on error.

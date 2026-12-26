@@ -179,9 +179,8 @@ func (q *Queue) SubmitWorkflow(ctx context.Context, w WorkflowSubmission, limit 
 		for route := range routes {
 			names = append(names, route)
 		}
-		var budget int
-		var permitted bool
-		if err := tx.QueryRow(ctx, "SELECT submissions_per_minute, $2<=max_priority AND (cardinality(allowed_queues)=0 OR $3::text[]<@allowed_queues) FROM applications WHERE id=$1 FOR NO KEY UPDATE", owner, top, names).Scan(&budget, &permitted); err != nil {
+		budget, permitted, err := lockPolicy(ctx, tx, owner, top, names)
+		if err != nil {
 			return err
 		}
 		if !permitted {

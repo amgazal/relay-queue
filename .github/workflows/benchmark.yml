@@ -3,9 +3,10 @@
 name: Benchmark
 on:
   workflow_dispatch:
-  push:
+  pull_request:
     branches: [main]
-    paths: [.github/workflows/benchmark.yml]
+    # The parts of Relay that decide how fast jobs move.
+    paths: [migrations/**, internal/queue/**, internal/worker/**, benchmarks/run.py, .github/workflows/benchmark.yml]
 permissions:
   contents: read
 jobs:

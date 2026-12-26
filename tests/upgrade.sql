@@ -59,4 +59,10 @@ BEGIN
  EXCEPTION WHEN check_violation THEN NULL;
  END;
 END $$;
+\ir ../migrations/012_shared_claims.sql
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT FROM pg_proc WHERE proname='guard_claim' AND prosecdef AND proconfig IS NOT NULL)
+ THEN RAISE EXCEPTION 'guard_claim lost its settings'; END IF;
+END $$;
 ROLLBACK;
