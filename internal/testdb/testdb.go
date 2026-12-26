@@ -32,6 +32,8 @@ func Open(t *testing.T) *pgxpool.Pool {
 	})
 	config := admin.Config()
 	config.ConnConfig.RuntimeParams["search_path"] = schema
+	// Lets a test find its own connections among those of parallel packages.
+	config.ConnConfig.RuntimeParams["application_name"] = schema
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	check(t, err)
 	t.Cleanup(pool.Close)
