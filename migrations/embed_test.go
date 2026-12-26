@@ -61,7 +61,7 @@ func TestApply(t *testing.T) {
 	if added, err := migrations.Apply(ctx, pool); err != nil || !reflect.DeepEqual(added, []int{11, 12}) {
 		t.Fatal(added, err)
 	}
-	for _, sql := range []string{"INSERT INTO schema_migrations(version) VALUES(12)", "DELETE FROM schema_migrations WHERE version IN (4,12)"} {
+	for _, sql := range []string{"INSERT INTO schema_migrations(version) VALUES(13)", "DELETE FROM schema_migrations WHERE version IN (4,13)"} {
 		if _, err = pool.Exec(ctx, sql); err != nil {
 			t.Fatal(err)
 		}
